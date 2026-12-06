@@ -1,0 +1,6 @@
+{
+  "name": "BastionCraft — Minecraft Castle Command Architect",
+  "description": "Design, preview, and export authentic Minecraft /fill and /setblock command scripts to build customizable 3D castles step by step.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
