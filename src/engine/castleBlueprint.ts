@@ -30,6 +30,7 @@ export interface CastleTheme {
   lantern: string;
   carpet: string;
   banner: string;
+  wallBanner: string;
   finial: string;
   swatchHex: string;
 }
@@ -49,12 +50,13 @@ export const CASTLE_THEMES: Record<CastleThemeId, CastleTheme> = {
     darkTimber: 'minecraft:dark_oak_planks',
     fence: 'minecraft:oak_fence',
     treeLog: 'minecraft:oak_log',
-    treeLeaves: 'minecraft:oak_leaves',
+    treeLeaves: 'minecraft:oak_leaves[persistent=true]',
     roof: 'minecraft:dark_oak_planks',
     window: 'minecraft:glass_pane',
     lantern: 'minecraft:lantern',
     carpet: 'minecraft:red_carpet',
     banner: 'minecraft:red_banner',
+    wallBanner: 'minecraft:red_wall_banner[facing=south]',
     finial: 'minecraft:gold_block',
     swatchHex: '#7D848D',
   },
@@ -78,6 +80,7 @@ export const CASTLE_THEMES: Record<CastleThemeId, CastleTheme> = {
     lantern: 'minecraft:soul_lantern',
     carpet: 'minecraft:red_carpet',
     banner: 'minecraft:gold_block',
+    wallBanner: 'minecraft:gold_block',
     finial: 'minecraft:gold_block',
     swatchHex: '#3A353F',
   },
@@ -95,12 +98,13 @@ export const CASTLE_THEMES: Record<CastleThemeId, CastleTheme> = {
     darkTimber: 'minecraft:terracotta',
     fence: 'minecraft:oak_fence',
     treeLog: 'minecraft:oak_log',
-    treeLeaves: 'minecraft:oak_leaves',
+    treeLeaves: 'minecraft:oak_leaves[persistent=true]',
     roof: 'minecraft:terracotta',
     window: 'minecraft:glass_pane',
     lantern: 'minecraft:lantern',
     carpet: 'minecraft:red_carpet',
     banner: 'minecraft:red_banner',
+    wallBanner: 'minecraft:red_wall_banner[facing=south]',
     finial: 'minecraft:gold_block',
     swatchHex: '#D8BD8A',
   },
@@ -118,12 +122,13 @@ export const CASTLE_THEMES: Record<CastleThemeId, CastleTheme> = {
     darkTimber: 'minecraft:dark_prismarine',
     fence: 'minecraft:spruce_fence',
     treeLog: 'minecraft:oak_log',
-    treeLeaves: 'minecraft:oak_leaves',
+    treeLeaves: 'minecraft:oak_leaves[persistent=true]',
     roof: 'minecraft:dark_prismarine',
     window: 'minecraft:blue_ice',
     lantern: 'minecraft:soul_lantern',
     carpet: 'minecraft:red_carpet',
     banner: 'minecraft:blue_ice',
+    wallBanner: 'minecraft:blue_ice',
     finial: 'minecraft:gold_block',
     swatchHex: '#3B5C5A',
   },
@@ -883,8 +888,18 @@ export function generateCastleBlueprint(
   pushSet(
     p4,
     p4Title,
+    'Gatehouse West Lantern Post',
+    'Support the western gatehouse lantern with a fence bracket.',
+    -(gateHalfW + 1),
+    2,
+    R + 2,
+    theme.fence,
+  );
+  pushSet(
+    p4,
+    p4Title,
     'Gatehouse West Lantern',
-    'Hang a welcoming lantern beside the western gatehouse arch.',
+    'Set a welcoming lantern beside the western gatehouse arch.',
     -(gateHalfW + 1),
     3,
     R + 2,
@@ -893,8 +908,18 @@ export function generateCastleBlueprint(
   pushSet(
     p4,
     p4Title,
+    'Gatehouse East Lantern Post',
+    'Support the eastern gatehouse lantern with a fence bracket.',
+    gateHalfW + 1,
+    2,
+    R + 2,
+    theme.fence,
+  );
+  pushSet(
+    p4,
+    p4Title,
     'Gatehouse East Lantern',
-    'Hang a welcoming lantern beside the eastern gatehouse arch.',
+    'Set a welcoming lantern beside the eastern gatehouse arch.',
     gateHalfW + 1,
     3,
     R + 2,
@@ -1387,7 +1412,7 @@ export function generateCastleBlueprint(
     0,
     floor2Y - 3,
     KZ,
-    theme.lantern,
+    `${theme.lantern}[hanging=true]`,
   );
   // Keep Parapet Entry Banners
   pushSet(
@@ -1398,7 +1423,7 @@ export function generateCastleBlueprint(
     -2,
     4,
     kz2 + 1,
-    theme.banner,
+    theme.wallBanner,
   );
   pushSet(
     p7,
@@ -1408,7 +1433,7 @@ export function generateCastleBlueprint(
     2,
     4,
     kz2 + 1,
-    theme.banner,
+    theme.wallBanner,
   );
 
   const totalVolumeOps = steps.reduce((acc, s) => acc + s.volume, 0);
@@ -1433,7 +1458,7 @@ export function generateMcfunctionScript(
 ): string {
   const lines: string[] = [
     `# BastionCraft Castle Script — ${blueprint.theme.name} (${blueprint.size.label})`,
-    `# Edition: ${options.edition === 'java' ? 'Java Edition 1.21+' : 'Bedrock Edition 1.21+'}`,
+    `# Target: ${options.edition === 'java' ? 'Minecraft Java Edition 26.3 (Data Pack Format 121.0)' : 'Bedrock Edition 26.x / 1.21+'}`,
     `# Total Commands: ${blueprint.steps.length}`,
     `# Tip: Stand at your desired origin and run /function bastion:build_castle`,
     '',

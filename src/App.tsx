@@ -32,6 +32,7 @@ import {
   generateCastleBlueprint,
   generateMcfunctionScript,
 } from './engine/castleBlueprint';
+import { buildJava263DatapackZip } from './engine/zipDatapack';
 import {
   CoordinateMode,
   GRID_MAX_Y,
@@ -291,6 +292,22 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
+  const handleDownloadDatapackZip = () => {
+    const javaScript =
+      edition === 'java'
+        ? mcfunctionText
+        : generateMcfunctionScript(blueprint, { ...formatOptions, edition: 'java' });
+    const blob = buildJava263DatapackZip(javaScript);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `bastion_${themeId}_${sizeId}_java_26_3.zip`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   const handleRunCustomCommand = (e: React.FormEvent) => {
     e.preventDefault();
     const raw = customCmdInput.trim();
@@ -385,10 +402,10 @@ export default function App() {
           </button>
           <button
             type="button"
-            onClick={handleDownloadMcfunction}
+            onClick={edition === 'java' ? handleDownloadDatapackZip : handleDownloadMcfunction}
             className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Download Script
+            {edition === 'java' ? 'Download Datapack' : 'Download Script'}
           </button>
         </nav>
 
@@ -411,6 +428,7 @@ export default function App() {
           edition={edition}
           mcfunctionText={mcfunctionText}
           onDownloadMcfunction={handleDownloadMcfunction}
+          onDownloadDatapackZip={handleDownloadDatapackZip}
           onBackToWorkbench={() => setView('workbench')}
         />
       ) : (
@@ -486,7 +504,7 @@ export default function App() {
                             : 'text-slate-400 hover:text-white'
                         }`}
                       >
-                        {ed === 'java' ? 'Java 1.21+' : 'Bedrock'}
+                        {ed === 'java' ? 'Java 26.3' : 'Bedrock'}
                       </button>
                     ))}
                   </div>
