@@ -452,22 +452,32 @@ export default function App() {
                   {(Object.keys(CASTLE_THEMES) as CastleThemeId[]).map((tId) => {
                     const t = CASTLE_THEMES[tId];
                     const active = themeId === tId;
+                    const isVolcano = tId === 'volcano';
                     return (
                       <button
                         key={tId}
                         type="button"
                         onClick={() => setThemeId(tId)}
-                        className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
+                        className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
+                          isVolcano ? 'col-span-2' : ''
+                        } ${
                           active
                             ? 'border-[#D98A2B] bg-[#D98A2B]/15 text-white'
                             : 'border-white/8 bg-[#1D212A] text-slate-300 hover:border-white/20 hover:text-white'
                         }`}
                       >
-                        <span
-                          className="h-3 w-3 shrink-0 rounded-sm border border-white/20"
-                          style={{ backgroundColor: t.swatchHex }}
-                        />
-                        <span className="truncate">{t.name}</span>
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="h-3 w-3 shrink-0 rounded-sm border border-white/20"
+                            style={{ backgroundColor: t.swatchHex }}
+                          />
+                          <span className="truncate">{t.name}</span>
+                        </span>
+                        {isVolcano && (
+                          <span className="text-[11px] text-slate-400 font-normal truncate shrink-0">
+                            {t.subtitle}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -487,7 +497,17 @@ export default function App() {
                             : 'text-slate-400 hover:text-white'
                         }`}
                       >
-                        {sId === 'outpost' ? 'Outpost' : sId === 'keep' ? 'Royal Keep' : 'Citadel'}
+                        {themeId === 'volcano'
+                          ? sId === 'outpost'
+                            ? 'Compact'
+                            : sId === 'keep'
+                              ? 'Standard'
+                              : 'Colossal'
+                          : sId === 'outpost'
+                            ? 'Outpost'
+                            : sId === 'keep'
+                              ? 'Royal Keep'
+                              : 'Citadel'}
                       </button>
                     ))}
                   </div>

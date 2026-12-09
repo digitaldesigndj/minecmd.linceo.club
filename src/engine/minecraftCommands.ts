@@ -92,6 +92,13 @@ export const BLOCK_IDS = [
   'stone_brick_stairs',
   'dark_oak_stairs',
   'campfire',
+  'obsidian',
+  'crying_obsidian',
+  'magma_block',
+  'redstone_block',
+  'tuff_bricks',
+  'anvil',
+  'tinted_glass',
 ] as const;
 
 export type CanonicalBlock = (typeof BLOCK_IDS)[number];
@@ -116,6 +123,8 @@ const TRANSPARENT_OR_NON_OCCLUDING = new Set<number>([
   BLOCK_INDEX_MAP.get('red_carpet')!,
   BLOCK_INDEX_MAP.get('red_banner')!,
   BLOCK_INDEX_MAP.get('campfire')!,
+  BLOCK_INDEX_MAP.get('anvil')!,
+  BLOCK_INDEX_MAP.get('tinted_glass')!,
 ]);
 
 export function normalizeBlockName(rawBlock: string): CanonicalBlock {
@@ -135,9 +144,16 @@ export function normalizeBlockName(rawBlock: string): CanonicalBlock {
   if (clean.includes('soul_torch')) return 'torch';
   if (clean.includes('soul_lantern')) return 'soul_lantern';
   if (clean.includes('lantern')) return 'lantern';
+  if (clean.includes('tinted_glass')) return 'tinted_glass';
   if (clean.includes('stained_glass_pane') || clean.includes('glass_pane') || clean === 'glass') {
     return 'glass_pane';
   }
+  if (clean.includes('crying_obsidian')) return 'crying_obsidian';
+  if (clean.includes('obsidian')) return 'obsidian';
+  if (clean.includes('magma')) return 'magma_block';
+  if (clean.includes('redstone')) return 'redstone_block';
+  if (clean.includes('tuff')) return 'tuff_bricks';
+  if (clean.includes('anvil')) return 'anvil';
   if (clean.includes('banner')) return 'red_banner';
   if (clean.includes('carpet')) return 'red_carpet';
   if (clean.includes('blackstone_brick')) return 'polished_blackstone_bricks';

@@ -7,7 +7,7 @@ import {
   formatCommandForExport,
 } from './minecraftCommands';
 
-export type CastleThemeId = 'medieval' | 'blackstone' | 'desert' | 'deepslate';
+export type CastleThemeId = 'medieval' | 'blackstone' | 'desert' | 'deepslate' | 'volcano';
 export type CastleSizeId = 'outpost' | 'keep' | 'citadel';
 
 export interface CastleTheme {
@@ -132,6 +132,30 @@ export const CASTLE_THEMES: Record<CastleThemeId, CastleTheme> = {
     finial: 'minecraft:gold_block',
     swatchHex: '#3B5C5A',
   },
+  volcano: {
+    id: 'volcano',
+    name: 'Volcano Lair',
+    subtitle: 'Obsidian caldera, lava falls & secret war room',
+    primaryWall: 'minecraft:cobbled_deepslate',
+    accentWall: 'minecraft:obsidian',
+    plinth: 'minecraft:basalt',
+    courtyardFloor: 'minecraft:polished_blackstone_bricks',
+    groundApron: 'minecraft:basalt',
+    moatLiquid: 'minecraft:lava',
+    timber: 'minecraft:polished_blackstone_bricks',
+    darkTimber: 'minecraft:obsidian',
+    fence: 'minecraft:nether_brick_fence',
+    treeLog: 'minecraft:crimson_stem',
+    treeLeaves: 'minecraft:nether_wart_block',
+    roof: 'minecraft:obsidian',
+    window: 'minecraft:tinted_glass',
+    lantern: 'minecraft:soul_lantern',
+    carpet: 'minecraft:red_carpet',
+    banner: 'minecraft:red_banner',
+    wallBanner: 'minecraft:red_wall_banner[facing=south]',
+    finial: 'minecraft:magma_block',
+    swatchHex: '#D9481E',
+  },
 };
 
 export interface CastleSizeSpec {
@@ -217,6 +241,10 @@ export function generateCastleBlueprint(
   themeId: CastleThemeId,
   sizeId: CastleSizeId,
 ): CastleBlueprint {
+  if (themeId === 'volcano') {
+    return generateVolcanoLairBlueprint(sizeId);
+  }
+
   const theme = CASTLE_THEMES[themeId];
   const size = CASTLE_SIZES[sizeId];
 
@@ -1435,6 +1463,800 @@ export function generateCastleBlueprint(
     kz2 + 1,
     theme.wallBanner,
   );
+
+  const totalVolumeOps = steps.reduce((acc, s) => acc + s.volume, 0);
+
+  return {
+    theme,
+    size,
+    steps,
+    aheadOffsetZ: moatOuter + 3,
+    totalVolumeOps,
+  };
+}
+
+function generateVolcanoLairBlueprint(sizeId: CastleSizeId): CastleBlueprint {
+  const theme = CASTLE_THEMES.volcano;
+  const size = CASTLE_SIZES[sizeId];
+
+  const R = size.halfWidth; // 11, 15, 19
+  const moatOuter = R + 4;
+  const moatInner = R + 1;
+  const lawnR = R + 6;
+  const calderaH = sizeId === 'outpost' ? 16 : sizeId === 'keep' ? 20 : 24;
+
+  const steps: CastleCommandStep[] = [];
+  let idx = 0;
+
+  const pushFill = (
+    phaseId: string,
+    phaseTitle: string,
+    title: string,
+    description: string,
+    x1: number,
+    y1: number,
+    z1: number,
+    x2: number,
+    y2: number,
+    z2: number,
+    block: string,
+    mode?: string,
+  ) => {
+    const vol = calcVolume(x1, y1, z1, x2, y2, z2);
+    if (vol > 32000 && Math.abs(y2 - y1) >= 1) {
+      const minY = Math.min(y1, y2);
+      const maxY = Math.max(y1, y2);
+      const sliceArea = (Math.abs(x2 - x1) + 1) * (Math.abs(z2 - z1) + 1);
+      const maxSliceH = Math.max(1, Math.floor(32000 / sliceArea));
+      let curY = minY;
+      let part = 1;
+      while (curY <= maxY) {
+        const endY = Math.min(maxY, curY + maxSliceH - 1);
+        const modePart = mode ? ` ${mode}` : '';
+        const cmd = `/fill ${c(x1)} ${c(curY)} ${c(z1)} ${c(x2)} ${c(endY)} ${c(z2)} ${block}${modePart}`;
+        steps.push({
+          index: idx++,
+          phaseId,
+          phaseTitle,
+          title: `${title} (Layer ${part})`,
+          description,
+          canonicalCommand: cmd,
+          volume: calcVolume(x1, curY, z1, x2, endY, z2),
+          blockPreview: (block.replace(/^minecraft:/, '').replace(/\[.*\]$/, '') as CanonicalBlock) || 'obsidian',
+        });
+        curY = endY + 1;
+        part++;
+      }
+      return;
+    }
+
+    const modePart = mode ? ` ${mode}` : '';
+    const cmd = `/fill ${c(x1)} ${c(y1)} ${c(z1)} ${c(x2)} ${c(y2)} ${c(z2)} ${block}${modePart}`;
+    steps.push({
+      index: idx++,
+      phaseId,
+      phaseTitle,
+      title,
+      description,
+      canonicalCommand: cmd,
+      volume: vol,
+      blockPreview: (block.replace(/^minecraft:/, '').replace(/\[.*\]$/, '') as CanonicalBlock) || 'obsidian',
+    });
+  };
+
+  const pushSet = (
+    phaseId: string,
+    phaseTitle: string,
+    title: string,
+    description: string,
+    x: number,
+    y: number,
+    z: number,
+    block: string,
+  ) => {
+    steps.push({
+      index: idx++,
+      phaseId,
+      phaseTitle,
+      title,
+      description,
+      canonicalCommand: `/setblock ${c(x)} ${c(y)} ${c(z)} ${block}`,
+      volume: 1,
+      blockPreview: (block.replace(/^minecraft:/, '').replace(/\[.*\]$/, '') as CanonicalBlock) || 'obsidian',
+    });
+  };
+
+  // ============================================================================
+  // PHASE 1: Volcanic Island, Magma Moat & Foothills
+  // ============================================================================
+  const p1 = 'volcano-base';
+  const p1Title = '01. Magma Moat & Volcanic Base';
+
+  pushFill(
+    p1,
+    p1Title,
+    'Clear Volcano Build Envelope',
+    'Clear the sky above the volcanic island footprint.',
+    -lawnR,
+    1,
+    -lawnR,
+    lawnR,
+    calderaH + 10,
+    lawnR,
+    'minecraft:air',
+  );
+  pushFill(
+    p1,
+    p1Title,
+    'Subterranean Basalt Bed',
+    'Anchor the volcanic island foundation in deep basalt.',
+    -lawnR,
+    -3,
+    -lawnR,
+    lawnR,
+    -1,
+    lawnR,
+    'minecraft:basalt',
+  );
+  pushFill(
+    p1,
+    p1Title,
+    'Charred Volcanic Shore',
+    'Cap the outer shoreline with scorched basalt at Y=0.',
+    -lawnR,
+    0,
+    -lawnR,
+    lawnR,
+    0,
+    lawnR,
+    'minecraft:basalt',
+  );
+  pushFill(
+    p1,
+    p1Title,
+    'Encircling Lava Sea',
+    'Fill the perimeter trench around the volcano with glowing molten lava.',
+    -moatOuter,
+    -2,
+    -moatOuter,
+    moatOuter,
+    0,
+    moatOuter,
+    'minecraft:lava',
+  );
+  pushFill(
+    p1,
+    p1Title,
+    'Volcanic Foothill Terrace',
+    'Raise the stepped cobbled-deepslate volcano plinth out of the magma moat.',
+    -moatInner,
+    -3,
+    -moatInner,
+    moatInner,
+    1,
+    moatInner,
+    'minecraft:cobbled_deepslate',
+  );
+  pushFill(
+    p1,
+    p1Title,
+    'Lair Subfloor Vault',
+    'Pave the secret subterranean lair floor in polished blackstone bricks.',
+    -(R - 3),
+    0,
+    -(R - 3),
+    R - 3,
+    0,
+    R - 3,
+    'minecraft:polished_blackstone_bricks',
+  );
+
+  // ============================================================================
+  // PHASE 2: Stepped Volcanic Cone & Obsidian Rim
+  // ============================================================================
+  const p2 = 'volcano-cone';
+  const p2Title = '02. Volcanic Cone & Crater Rim';
+
+  const tier1Top = Math.round(calderaH * 0.25);
+  const tier2Top = Math.round(calderaH * 0.5);
+  const tier3Top = Math.round(calderaH * 0.75);
+
+  const r1 = R;
+  const r2 = Math.max(6, R - 2);
+  const r3 = Math.max(5, R - 4);
+  const r4 = Math.max(4, R - 6);
+
+  pushFill(
+    p2,
+    p2Title,
+    'Lower Volcanic Slope',
+    'Build the wide lower mountain skirt in cobbled deepslate.',
+    -r1,
+    2,
+    -r1,
+    r1,
+    tier1Top,
+    r1,
+    'minecraft:cobbled_deepslate',
+    'hollow',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'Mid-Mountain Basalt Ridge',
+    'Step the volcanic cone inward with dark basalt cliffs.',
+    -r2,
+    tier1Top + 1,
+    -r2,
+    r2,
+    tier2Top,
+    r2,
+    'minecraft:basalt',
+    'hollow',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'Upper Tuff & Ash Cone',
+    'Raise the upper volcanic cone in scorched tuff bricks.',
+    -r3,
+    tier2Top + 1,
+    -r3,
+    r3,
+    tier3Top,
+    r3,
+    'minecraft:tuff_bricks',
+    'hollow',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'Obsidian Caldera Rim',
+    'Crown the volcano summit with an armored obsidian crater wall.',
+    -r4,
+    tier3Top + 1,
+    -r4,
+    r4,
+    calderaH,
+    r4,
+    'minecraft:obsidian',
+    'hollow',
+  );
+
+  // Corner jagged volcanic peaks on the crater rim
+  const rimPeaks: Array<[string, number, number, number]> = [
+    ['North-West Crater Peak', -r4, -r4, 3],
+    ['North-East Crater Peak', r4, -r4, 4],
+    ['South-West Crater Peak', -r4, r4, 2],
+    ['South-East Crater Peak', r4, r4, 3],
+    ['North Ridge Spire', 0, -r4, 4],
+  ];
+  for (const [label, px, pz, h] of rimPeaks) {
+    pushFill(
+      p2,
+      p2Title,
+      label,
+      'Sculpt jagged volcanic obsidian crags along the crater rim.',
+      px - 1,
+      calderaH + 1,
+      pz - 1,
+      px + 1,
+      calderaH + Math.max(1, h - 1),
+      pz + 1,
+      'minecraft:obsidian',
+    );
+    pushSet(
+      p2,
+      p2Title,
+      `${label} Crystal Tip`,
+      'Crown the obsidian crag with glowing crying obsidian.',
+      px,
+      calderaH + h,
+      pz,
+      'minecraft:crying_obsidian',
+    );
+  }
+
+  // ============================================================================
+  // PHASE 3: Lava Caldera & Cascading Lava Falls
+  // ============================================================================
+  const p3 = 'lava-caldera';
+  const p3Title = '03. Lava Caldera & Cascades';
+
+  pushFill(
+    p3,
+    p3Title,
+    'Open Caldera Throat',
+    'Excavate the summit crater opening to expose the glowing lava reservoir.',
+    -(r4 - 1),
+    calderaH - 4,
+    -(r4 - 1),
+    r4 - 1,
+    calderaH + 1,
+    r4 - 1,
+    'minecraft:air',
+  );
+  pushFill(
+    p3,
+    p3Title,
+    'Superheated Magma Bed',
+    'Line the bottom of the volcano crater with glowing magma blocks.',
+    -(r4 - 1),
+    calderaH - 4,
+    -(r4 - 1),
+    r4 - 1,
+    calderaH - 4,
+    r4 - 1,
+    'minecraft:magma_block',
+  );
+  pushFill(
+    p3,
+    p3Title,
+    'Molten Caldera Lava Pool',
+    'Fill the volcano crater throat with bubbling molten lava.',
+    -(r4 - 1),
+    calderaH - 3,
+    -(r4 - 1),
+    r4 - 1,
+    calderaH - 1,
+    r4 - 1,
+    'minecraft:lava',
+  );
+
+  // East (+X) and West (-X) lava waterfall spillways stepping cleanly down the cone into the moat
+  for (const [dirLabel, sign] of [
+    ['West', -1],
+    ['East', 1],
+  ] as const) {
+    pushFill(
+      p3,
+      p3Title,
+      `${dirLabel} Crater Spillway`,
+      'Notch the crater rim so molten lava overflows down the mountain flank.',
+      sign * r4,
+      calderaH - 1,
+      -1,
+      sign * r4,
+      calderaH,
+      1,
+      'minecraft:lava',
+    );
+    pushFill(
+      p3,
+      p3Title,
+      `${dirLabel} Upper Lava Fall`,
+      'Channel the lava cascade down the upper tuff slope.',
+      sign * r3,
+      tier2Top + 1,
+      -1,
+      sign * r3,
+      tier3Top + 1,
+      1,
+      'minecraft:lava',
+    );
+    pushFill(
+      p3,
+      p3Title,
+      `${dirLabel} Mid Lava Fall`,
+      'Continue the molten lava stream down the basalt cliff.',
+      sign * r2,
+      tier1Top + 1,
+      -1,
+      sign * r2,
+      tier2Top + 1,
+      1,
+      'minecraft:lava',
+    );
+    pushFill(
+      p3,
+      p3Title,
+      `${dirLabel} Lower Lava Fall`,
+      'Pour the lava cascade down the lower deepslate skirt into the moat.',
+      sign * r1,
+      1,
+      -1,
+      sign * r1,
+      tier1Top + 1,
+      1,
+      'minecraft:lava',
+    );
+  }
+
+  // ============================================================================
+  // PHASE 4: Armored Blast Gate, Causeway & Cliffside War Room
+  // ============================================================================
+  const p4 = 'blast-gate';
+  const p4Title = '04. Blast Gate & Cliffside Deck';
+
+  const gateHalfW = sizeId === 'citadel' ? 2 : 1;
+
+  // Causeway bridge over the southern lava moat
+  pushFill(
+    p4,
+    p4Title,
+    'Obsidian Causeway Bridge',
+    'Span the southern lava sea with a reinforced obsidian & blackstone bridge.',
+    -gateHalfW,
+    0,
+    R + 1,
+    gateHalfW,
+    0,
+    moatOuter + 1,
+    'minecraft:polished_blackstone_bricks',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'Causeway West Railings',
+    'Install nether-brick guardrails along the western bridge edge.',
+    -(gateHalfW + 1),
+    1,
+    R + 1,
+    -(gateHalfW + 1),
+    1,
+    moatOuter + 1,
+    'minecraft:nether_brick_fence',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'Causeway East Railings',
+    'Install nether-brick guardrails along the eastern bridge edge.',
+    gateHalfW + 1,
+    1,
+    R + 1,
+    gateHalfW + 1,
+    1,
+    moatOuter + 1,
+    'minecraft:nether_brick_fence',
+  );
+
+  // Blast gate arch into the volcano base
+  pushFill(
+    p4,
+    p4Title,
+    'Blast Gate Obsidian Frame',
+    'Frame the fortress entrance in heavy obsidian and crying obsidian.',
+    -(gateHalfW + 2),
+    1,
+    r1 - 1,
+    gateHalfW + 2,
+    6,
+    r1 + 1,
+    'minecraft:obsidian',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'Excavate Blast Tunnel',
+    'Bore the entry tunnel straight through the volcano wall into the secret lair.',
+    -gateHalfW,
+    1,
+    r2 - 2,
+    gateHalfW,
+    4,
+    r1 + 1,
+    'minecraft:air',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'Retracted Blast Shutter',
+    'Mount iron blast bars across the upper mouth of the volcano gate.',
+    -gateHalfW,
+    4,
+    r1 + 1,
+    gateHalfW,
+    4,
+    r1 + 1,
+    'minecraft:iron_bars',
+  );
+  pushSet(
+    p4,
+    p4Title,
+    'West Gate Soul Brazier',
+    'Light the western blast gate pillar with a spectral soul lantern.',
+    -(gateHalfW + 2),
+    3,
+    r1 + 2,
+    'minecraft:crying_obsidian',
+  );
+  pushSet(
+    p4,
+    p4Title,
+    'West Gate Soul Lantern',
+    'Place soul lantern atop the western gate brazier.',
+    -(gateHalfW + 2),
+    4,
+    r1 + 2,
+    'minecraft:soul_lantern',
+  );
+  pushSet(
+    p4,
+    p4Title,
+    'East Gate Soul Brazier',
+    'Light the eastern blast gate pillar with a spectral soul lantern.',
+    gateHalfW + 2,
+    3,
+    r1 + 2,
+    'minecraft:crying_obsidian',
+  );
+  pushSet(
+    p4,
+    p4Title,
+    'East Gate Soul Lantern',
+    'Place soul lantern atop the eastern gate brazier.',
+    gateHalfW + 2,
+    4,
+    r1 + 2,
+    'minecraft:soul_lantern',
+  );
+
+  // Cantilevered Tinted-Glass War Room Overlook jutting out of the +Z mountain slope
+  const deckY = tier1Top + 2;
+  const deckW = Math.max(3, Math.floor(r2 * 0.45));
+  pushFill(
+    p4,
+    p4Title,
+    'Cliffside Overlook Deck',
+    'Cantilever an armored obsidian observation deck from the front volcano slope.',
+    -deckW,
+    deckY,
+    r2 - 1,
+    deckW,
+    deckY + 3,
+    r1 - 1,
+    'minecraft:obsidian',
+    'hollow',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'War Room Panoramic Window',
+    'Glaze the cliffside overlook with dark volcanic tinted glass.',
+    -(deckW - 1),
+    deckY + 1,
+    r1 - 1,
+    deckW - 1,
+    deckY + 2,
+    r1 - 1,
+    'minecraft:tinted_glass',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'Clear Overlook Interior',
+    'Hollow out the passage connecting the upper cliffside deck to the inner cavern.',
+    -(deckW - 1),
+    deckY + 1,
+    r3 - 1,
+    deckW - 1,
+    deckY + 2,
+    r1 - 2,
+    'minecraft:air',
+  );
+
+  // ============================================================================
+  // PHASE 5: Hollowed Secret Subterranean Lair & Reactor Core
+  // ============================================================================
+  const p5 = 'secret-lair';
+  const p5Title = '05. Secret Cavern & Reactor Core';
+
+  const cavR = Math.max(4, r2 - 2);
+  const cavH = tier2Top;
+
+  pushFill(
+    p5,
+    p5Title,
+    'Excavate Secret Cavern',
+    'Hollow out the vast underground operations chamber inside the volcano.',
+    -cavR,
+    1,
+    -cavR,
+    cavR,
+    cavH,
+    cavR,
+    'minecraft:air',
+  );
+  pushFill(
+    p5,
+    p5Title,
+    'Cavern Magma Perimeter',
+    'Border the cavern floor with glowing magma floor grates.',
+    -cavR,
+    0,
+    -cavR,
+    cavR,
+    0,
+    cavR,
+    'minecraft:magma_block',
+    'outline',
+  );
+  pushFill(
+    p5,
+    p5Title,
+    'Command Carpet Walkway',
+    'Roll a crimson tactical runner from the blast tunnel to the command throne.',
+    -1,
+    1,
+    -(cavR - 2),
+    1,
+    1,
+    cavR,
+    'minecraft:red_carpet',
+  );
+
+  // Central Magma & Redstone Power Core Column
+  pushFill(
+    p5,
+    p5Title,
+    'Power Core Containment',
+    'Encase the central geothermal reactor column in tinted glass.',
+    -1,
+    1,
+    -1,
+    1,
+    cavH,
+    1,
+    'minecraft:tinted_glass',
+    'hollow',
+  );
+  pushFill(
+    p5,
+    p5Title,
+    'Redstone & Lava Reactor',
+    'Ignite the central power core with alternating redstone and lava.',
+    0,
+    1,
+    0,
+    0,
+    cavH,
+    0,
+    'minecraft:redstone_block',
+  );
+  pushFill(
+    p5,
+    p5Title,
+    'Core Upper Magma Conduit',
+    'Connect the reactor core to the molten caldera reservoir above.',
+    0,
+    Math.max(3, Math.floor(cavH * 0.5)),
+    0,
+    0,
+    cavH - 1,
+    0,
+    'minecraft:lava',
+  );
+
+  // Villain Command Throne Dais at North Cavern Wall (-Z)
+  pushFill(
+    p5,
+    p5Title,
+    'Obsidian Throne Dais',
+    'Build the stepped command throne platform at the back of the lair.',
+    -2,
+    1,
+    -(cavR - 1),
+    2,
+    1,
+    -(cavR - 2),
+    'minecraft:gilded_blackstone',
+  );
+  pushSet(
+    p5,
+    p5Title,
+    'Overlord Gold Throne',
+    'Set the gilded command throne overlooking the reactor core.',
+    0,
+    2,
+    -(cavR - 1),
+    'minecraft:gold_block',
+  );
+
+  // Foundry Anvils & Archive
+  pushFill(
+    p5,
+    p5Title,
+    'Tactical Research Archive',
+    'Install obsidian-framed bookshelves along the west cavern wall.',
+    -(cavR - 1),
+    1,
+    -2,
+    -(cavR - 1),
+    3,
+    1,
+    'minecraft:bookshelf',
+  );
+  pushSet(
+    p5,
+    p5Title,
+    'Armory Forge Anvil',
+    'Place a heavy foundry anvil in the eastern workshop bay.',
+    cavR - 1,
+    1,
+    0,
+    'minecraft:anvil',
+  );
+
+  // Suspended Soul Lantern Chandeliers inside cavern
+  for (const [cx, cz] of [
+    [-3, 3],
+    [3, 3],
+    [-3, -3],
+    [3, -3],
+  ]) {
+    pushFill(
+      p5,
+      p5Title,
+      `Cavern Chain (${cx}, ${cz})`,
+      'Suspend iron hanging rods from the cavern ceiling.',
+      cx,
+      cavH - 1,
+      cz,
+      cx,
+      cavH,
+      cz,
+      'minecraft:iron_bars',
+    );
+    pushSet(
+      p5,
+      p5Title,
+      `Cavern Soul Lantern (${cx}, ${cz})`,
+      'Hang a glowing soul lantern over the command floor.',
+      cx,
+      cavH - 2,
+      cz,
+      'minecraft:soul_lantern[hanging=true]',
+    );
+  }
+
+  // ============================================================================
+  // PHASE 6: Outer Obsidian Thermal Pylons
+  // ============================================================================
+  const p6 = 'thermal-pylons';
+  const p6Title = '06. Outer Thermal Pylons';
+
+  const pylonDist = R + 2;
+  for (const [pLabel, px, pz] of [
+    ['North-West Pylon', -pylonDist, -pylonDist],
+    ['North-East Pylon', pylonDist, -pylonDist],
+    ['South-West Pylon', -pylonDist, pylonDist],
+    ['South-East Pylon', pylonDist, pylonDist],
+  ] as const) {
+    pushFill(
+      p6,
+      p6Title,
+      pLabel,
+      'Raise an obsidian defense pylon straight out of the lava sea.',
+      px,
+      -2,
+      pz,
+      px,
+      5,
+      pz,
+      'minecraft:obsidian',
+    );
+    pushSet(
+      p6,
+      p6Title,
+      `${pLabel} Magma Core`,
+      'Cap the thermal pylon with glowing crying obsidian and a beacon.',
+      px,
+      6,
+      pz,
+      'minecraft:crying_obsidian',
+    );
+    pushSet(
+      p6,
+      p6Title,
+      `${pLabel} Soul Beacon`,
+      'Mount a spectral soul lantern atop the outer pylon.',
+      px,
+      7,
+      pz,
+      'minecraft:soul_lantern',
+    );
+  }
 
   const totalVolumeOps = steps.reduce((acc, s) => acc + s.volume, 0);
 

@@ -308,6 +308,69 @@ export function createVoxelMaterialLibrary(
   });
   const blueIceTex = makeTex((ctx) => fillNoisy(ctx, '#76aef5', 10, 139));
 
+  const obsidianTex = makeTex((ctx) => {
+    fillNoisy(ctx, '#1b1429', 8, 140);
+    ctx.fillStyle = '#362752';
+    ctx.fillRect(2, 3, 4, 2);
+    ctx.fillRect(9, 10, 3, 2);
+    ctx.fillRect(11, 2, 2, 3);
+  });
+
+  const cryingObsidianTex = makeTex((ctx) => {
+    fillNoisy(ctx, '#1c142b', 8, 141);
+    ctx.fillStyle = '#8e3bf7';
+    ctx.fillRect(2, 2, 2, 5);
+    ctx.fillRect(10, 5, 3, 4);
+    ctx.fillRect(5, 11, 4, 2);
+    ctx.fillStyle = '#d1a3ff';
+    ctx.fillRect(3, 4, 1, 2);
+    ctx.fillRect(11, 6, 1, 2);
+  });
+
+  const magmaTex = makeTex((ctx) => {
+    fillNoisy(ctx, '#421a16', 12, 142);
+    ctx.fillStyle = '#e05b16';
+    ctx.fillRect(1, 3, 5, 2);
+    ctx.fillRect(8, 2, 3, 4);
+    ctx.fillRect(4, 9, 6, 2);
+    ctx.fillRect(11, 11, 3, 3);
+    ctx.fillStyle = '#ffbf38';
+    ctx.fillRect(2, 3, 2, 1);
+    ctx.fillRect(9, 4, 1, 2);
+    ctx.fillRect(6, 9, 2, 1);
+  });
+
+  const redstoneTex = makeTex((ctx) => {
+    fillNoisy(ctx, '#a61c1c', 14, 143);
+    ctx.fillStyle = '#ff4033';
+    ctx.fillRect(3, 3, 4, 4);
+    ctx.fillRect(9, 9, 4, 4);
+    ctx.fillStyle = '#6e1010';
+    ctx.fillRect(0, 0, 16, 1);
+    ctx.fillRect(0, 15, 16, 1);
+  });
+
+  const tuffBrickTex = makeTex((ctx) => {
+    fillNoisy(ctx, '#5a5c57', 10, 144);
+    drawBrickMortar(ctx, '#3b3d39', '#70736d');
+  });
+
+  const anvilTex = makeTex((ctx) => {
+    fillNoisy(ctx, '#41444a', 8, 145);
+    ctx.fillStyle = '#61656e';
+    ctx.fillRect(2, 1, 12, 3);
+    ctx.fillRect(5, 4, 6, 8);
+    ctx.fillRect(3, 12, 10, 3);
+  });
+
+  const tintedGlassTex = makeTex((ctx) => {
+    fillNoisy(ctx, '#2b2438', 5, 146);
+    ctx.fillStyle = '#4f4363';
+    ctx.fillRect(0, 0, 16, 1);
+    ctx.fillRect(0, 0, 1, 16);
+    ctx.fillRect(3, 3, 2, 4);
+  });
+
   const stoneMat = std(stoneBrickTex);
 
   return {
@@ -445,6 +508,53 @@ export function createVoxelMaterialLibrary(
         emissiveIntensity: 1.2,
       }),
       shape: 'carpet',
+    },
+    obsidian: {
+      material: std(obsidianTex, { roughness: 0.35, metalness: 0.18 }),
+      shape: 'cube',
+    },
+    crying_obsidian: {
+      material: std(cryingObsidianTex, {
+        roughness: 0.35,
+        metalness: 0.15,
+        emissive: new THREE.Color('#7c2ae8'),
+        emissiveIntensity: 0.75,
+      }),
+      shape: 'cube',
+    },
+    magma_block: {
+      material: std(magmaTex, {
+        roughness: 0.72,
+        emissive: new THREE.Color('#ff5100'),
+        emissiveIntensity: 0.85,
+      }),
+      shape: 'cube',
+    },
+    redstone_block: {
+      material: std(redstoneTex, {
+        roughness: 0.35,
+        metalness: 0.25,
+        emissive: new THREE.Color('#b81414'),
+        emissiveIntensity: 0.45,
+      }),
+      shape: 'cube',
+    },
+    tuff_bricks: {
+      material: std(tuffBrickTex, { roughness: 0.86 }),
+      shape: 'cube',
+    },
+    anvil: {
+      material: std(anvilTex, { roughness: 0.38, metalness: 0.82 }),
+      shape: 'fence',
+    },
+    tinted_glass: {
+      material: std(tintedGlassTex, {
+        roughness: 0.12,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.68,
+      }),
+      shape: 'cube',
     },
   };
 }
