@@ -371,6 +371,89 @@ export function createVoxelMaterialLibrary(
     ctx.fillRect(3, 3, 2, 4);
   });
 
+  const limeGlazedTex = makeTex((ctx) => {
+    fillNoisy(ctx, '#68b827', 8, 147);
+    // Deep forest-lime outer border & glazed geometric bands
+    ctx.fillStyle = '#3f7d14';
+    ctx.fillRect(0, 0, 16, 2);
+    ctx.fillRect(0, 0, 2, 16);
+    // Bright chartreuse swirl arc
+    ctx.fillStyle = '#a8e84a';
+    ctx.fillRect(3, 3, 9, 2);
+    ctx.fillRect(3, 3, 2, 9);
+    ctx.fillRect(10, 5, 3, 3);
+    ctx.fillRect(5, 10, 3, 3);
+    // Crisp porcelain-cream ceramic inlay
+    ctx.fillStyle = '#e5f5c6';
+    ctx.fillRect(5, 5, 5, 2);
+    ctx.fillRect(5, 5, 2, 5);
+    ctx.fillRect(8, 8, 4, 2);
+    ctx.fillRect(8, 8, 2, 4);
+    // Deep teal-lime eye accent
+    ctx.fillStyle = '#2d5c1e';
+    ctx.fillRect(11, 11, 4, 4);
+    ctx.fillStyle = '#c4f26b';
+    ctx.fillRect(12, 12, 2, 2);
+  });
+
+  const bricksTex = makeTex((ctx) => {
+    fillNoisy(ctx, '#994c3b', 12, 148);
+    drawBrickMortar(ctx, '#c7bfb5', '#b5614e');
+    ctx.fillStyle = '#c7bfb5';
+    ctx.fillRect(0, 4, 16, 1);
+    ctx.fillRect(0, 12, 16, 1);
+    ctx.fillRect(3, 4, 1, 4);
+    ctx.fillRect(11, 4, 1, 4);
+    ctx.fillRect(6, 12, 1, 4);
+  });
+
+  const limeCarpetTex = makeTex((ctx) => fillNoisy(ctx, '#70b919', 10, 149));
+
+  const quartzBlockTex = makeTex((ctx) => {
+    fillNoisy(ctx, '#ebe6dd', 5, 150);
+    ctx.fillStyle = '#d7d0c4';
+    ctx.fillRect(0, 0, 16, 1);
+    ctx.fillRect(0, 15, 16, 1);
+    ctx.fillRect(0, 0, 1, 16);
+    ctx.fillRect(15, 0, 1, 16);
+    ctx.fillStyle = '#f7f4ee';
+    ctx.fillRect(1, 1, 14, 1);
+    ctx.fillRect(1, 1, 1, 14);
+  });
+
+  const quartzPillarTex = makeTex((ctx) => {
+    fillNoisy(ctx, '#eae5dc', 4, 151);
+    for (const x of [1, 5, 9, 13]) {
+      ctx.fillStyle = '#cfc7ba';
+      ctx.fillRect(x, 0, 1, 16);
+      ctx.fillStyle = '#f8f5ef';
+      ctx.fillRect(x + 1, 0, 1, 16);
+    }
+    ctx.fillStyle = '#d7d0c4';
+    ctx.fillRect(0, 0, 16, 1);
+    ctx.fillRect(0, 15, 16, 1);
+  });
+
+  const whiteConcreteTex = makeTex((ctx) => {
+    fillNoisy(ctx, '#d4d9db', 4, 152);
+  });
+
+  const copperBlockTex = makeTex((ctx) => {
+    fillNoisy(ctx, '#c16c4d', 10, 153);
+    ctx.fillStyle = '#9b5037';
+    ctx.fillRect(0, 0, 16, 1);
+    ctx.fillRect(0, 8, 16, 1);
+    ctx.fillRect(7, 0, 1, 8);
+    ctx.fillRect(15, 8, 1, 8);
+    ctx.fillStyle = '#df8d6b';
+    ctx.fillRect(1, 1, 6, 1);
+    ctx.fillRect(8, 1, 7, 1);
+    ctx.fillRect(1, 9, 14, 1);
+    ctx.fillStyle = '#6ba68e';
+    ctx.fillRect(2, 5, 2, 2);
+    ctx.fillRect(11, 12, 2, 2);
+  });
+
   const stoneMat = std(stoneBrickTex);
 
   return {
@@ -554,6 +637,34 @@ export function createVoxelMaterialLibrary(
         transparent: true,
         opacity: 0.68,
       }),
+      shape: 'cube',
+    },
+    lime_glazed_terracotta: {
+      material: std(limeGlazedTex, { roughness: 0.24, metalness: 0.08 }),
+      shape: 'cube',
+    },
+    bricks: {
+      material: std(bricksTex, { roughness: 0.88 }),
+      shape: 'cube',
+    },
+    lime_carpet: {
+      material: std(limeCarpetTex, { roughness: 0.95 }),
+      shape: 'carpet',
+    },
+    quartz_block: {
+      material: std(quartzBlockTex, { roughness: 0.34, metalness: 0.06 }),
+      shape: 'cube',
+    },
+    quartz_pillar: {
+      material: std(quartzPillarTex, { roughness: 0.36, metalness: 0.06 }),
+      shape: 'cube',
+    },
+    white_concrete: {
+      material: std(whiteConcreteTex, { roughness: 0.78 }),
+      shape: 'cube',
+    },
+    copper_block: {
+      material: std(copperBlockTex, { roughness: 0.32, metalness: 0.72 }),
       shape: 'cube',
     },
   };

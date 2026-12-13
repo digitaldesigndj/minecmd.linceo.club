@@ -7,7 +7,13 @@ import {
   formatCommandForExport,
 } from './minecraftCommands';
 
-export type CastleThemeId = 'medieval' | 'blackstone' | 'desert' | 'deepslate' | 'volcano';
+export type CastleThemeId =
+  | 'medieval'
+  | 'blackstone'
+  | 'desert'
+  | 'deepslate'
+  | 'volcano'
+  | 'mansion';
 export type CastleSizeId = 'outpost' | 'keep' | 'citadel';
 
 export interface CastleTheme {
@@ -156,6 +162,30 @@ export const CASTLE_THEMES: Record<CastleThemeId, CastleTheme> = {
     finial: 'minecraft:magma_block',
     swatchHex: '#D9481E',
   },
+  mansion: {
+    id: 'mansion',
+    name: 'Lime Accent Mansion',
+    subtitle: 'Quartz & deepslate contrast, lime glazed accents & copper gables',
+    primaryWall: 'minecraft:white_concrete',
+    accentWall: 'minecraft:lime_glazed_terracotta',
+    plinth: 'minecraft:deepslate_bricks',
+    courtyardFloor: 'minecraft:quartz_block',
+    groundApron: 'minecraft:grass_block',
+    moatLiquid: 'minecraft:water',
+    timber: 'minecraft:oak_planks',
+    darkTimber: 'minecraft:dark_oak_planks',
+    fence: 'minecraft:iron_bars',
+    treeLog: 'minecraft:oak_log',
+    treeLeaves: 'minecraft:oak_leaves[persistent=true]',
+    roof: 'minecraft:dark_prismarine',
+    window: 'minecraft:tinted_glass',
+    lantern: 'minecraft:lantern',
+    carpet: 'minecraft:lime_carpet',
+    banner: 'minecraft:red_banner',
+    wallBanner: 'minecraft:red_wall_banner[facing=south]',
+    finial: 'minecraft:gold_block',
+    swatchHex: '#70B919',
+  },
 };
 
 export interface CastleSizeSpec {
@@ -243,6 +273,9 @@ export function generateCastleBlueprint(
 ): CastleBlueprint {
   if (themeId === 'volcano') {
     return generateVolcanoLairBlueprint(sizeId);
+  }
+  if (themeId === 'mansion') {
+    return generateMansionBlueprint(sizeId);
   }
 
   const theme = CASTLE_THEMES[themeId];
@@ -2301,4 +2334,1788 @@ export function generateMcfunctionScript(
   }
 
   return lines.join('\n');
+}
+
+function generateMansionBlueprint(sizeId: CastleSizeId): CastleBlueprint {
+  const theme = CASTLE_THEMES.mansion;
+  const size = CASTLE_SIZES[sizeId];
+
+  const mainHalfW = sizeId === 'outpost' ? 7 : sizeId === 'keep' ? 9 : 11;
+  const wingExtra = sizeId === 'outpost' ? 3 : sizeId === 'keep' ? 4 : 5;
+  const totalHalfW = mainHalfW + wingExtra;
+  const zBack = sizeId === 'outpost' ? -10 : sizeId === 'keep' ? -12 : -14;
+  const zFront = 2;
+  const wingZ1 = zBack + 2;
+  const wingZ2 = zFront - 1;
+  const wingTop = 6;
+  const deckY = 7;
+  const upperWallTop = sizeId === 'outpost' ? 11 : sizeId === 'keep' ? 12 : 13;
+  const porticoW = sizeId === 'outpost' ? 4 : sizeId === 'keep' ? 5 : 6;
+  const yardR = sizeId === 'outpost' ? 17 : sizeId === 'keep' ? 21 : 25;
+  const peakY = upperWallTop + 1 + mainHalfW;
+
+  const steps: CastleCommandStep[] = [];
+  let idx = 0;
+
+  const pushFill = (
+    phaseId: string,
+    phaseTitle: string,
+    title: string,
+    description: string,
+    x1: number,
+    y1: number,
+    z1: number,
+    x2: number,
+    y2: number,
+    z2: number,
+    block: string,
+    mode?: string,
+  ) => {
+    const vol = calcVolume(x1, y1, z1, x2, y2, z2);
+    if (vol > 32000 && Math.abs(y2 - y1) >= 1) {
+      const minY = Math.min(y1, y2);
+      const maxY = Math.max(y1, y2);
+      const sliceArea = (Math.abs(x2 - x1) + 1) * (Math.abs(z2 - z1) + 1);
+      const maxSliceH = Math.max(1, Math.floor(32000 / sliceArea));
+      let curY = minY;
+      let part = 1;
+      while (curY <= maxY) {
+        const endY = Math.min(maxY, curY + maxSliceH - 1);
+        const modePart = mode ? ` ${mode}` : '';
+        const cmd = `/fill ${c(x1)} ${c(curY)} ${c(z1)} ${c(x2)} ${c(endY)} ${c(z2)} ${block}${modePart}`;
+        steps.push({
+          index: idx++,
+          phaseId,
+          phaseTitle,
+          title: `${title} (Layer ${part})`,
+          description,
+          canonicalCommand: cmd,
+          volume: calcVolume(x1, curY, z1, x2, endY, z2),
+          blockPreview:
+            (block.replace(/^minecraft:/, '').replace(/\[.*\]$/, '') as CanonicalBlock) ||
+            'lime_glazed_terracotta',
+        });
+        curY = endY + 1;
+        part++;
+      }
+      return;
+    }
+
+    const modePart = mode ? ` ${mode}` : '';
+    const cmd = `/fill ${c(x1)} ${c(y1)} ${c(z1)} ${c(x2)} ${c(y2)} ${c(z2)} ${block}${modePart}`;
+    steps.push({
+      index: idx++,
+      phaseId,
+      phaseTitle,
+      title,
+      description,
+      canonicalCommand: cmd,
+      volume: vol,
+      blockPreview:
+        (block.replace(/^minecraft:/, '').replace(/\[.*\]$/, '') as CanonicalBlock) ||
+        'lime_glazed_terracotta',
+    });
+  };
+
+  const pushSet = (
+    phaseId: string,
+    phaseTitle: string,
+    title: string,
+    description: string,
+    x: number,
+    y: number,
+    z: number,
+    block: string,
+  ) => {
+    steps.push({
+      index: idx++,
+      phaseId,
+      phaseTitle,
+      title,
+      description,
+      canonicalCommand: `/setblock ${c(x)} ${c(y)} ${c(z)} ${block}`,
+      volume: 1,
+      blockPreview:
+        (block.replace(/^minecraft:/, '').replace(/\[.*\]$/, '') as CanonicalBlock) ||
+        'lime_glazed_terracotta',
+    });
+  };
+
+  // ============================================================================
+  // PHASE 1: Estate Grounds, Dual-Tone Plinth & Ice-Rim Reflection Pond
+  // ============================================================================
+  const p1 = 'mansion-site';
+  const p1Title = '01. Estate Grounds & Dual-Tone Plinth';
+
+  pushFill(
+    p1,
+    p1Title,
+    'Clear Mansion Envelope',
+    'Clear air above the estate footprint so no existing terrain blocks the build.',
+    -yardR,
+    1,
+    -yardR,
+    yardR,
+    peakY + 5,
+    yardR,
+    'minecraft:air',
+  );
+  pushFill(
+    p1,
+    p1Title,
+    'Estate Subsoil',
+    'Lay deep fertile earth beneath the estate lawn.',
+    -yardR,
+    -2,
+    -yardR,
+    yardR,
+    -1,
+    yardR,
+    'minecraft:dirt',
+  );
+  pushFill(
+    p1,
+    p1Title,
+    'Manor Meadow Lawn',
+    'Spread lush green grass across the estate grounds.',
+    -yardR,
+    0,
+    -yardR,
+    yardR,
+    0,
+    yardR,
+    'minecraft:grass_block',
+  );
+  pushFill(
+    p1,
+    p1Title,
+    'Main Hall Cobbled Deepslate Base',
+    'Anchor the central hall with a dark cobbled deepslate sub-foundation.',
+    -mainHalfW,
+    0,
+    zBack,
+    mainHalfW,
+    0,
+    zFront,
+    'minecraft:cobbled_deepslate',
+  );
+  pushFill(
+    p1,
+    p1Title,
+    'Main Hall Deepslate Brick Plinth',
+    'Raise the dark deepslate brick plinth contrasting with the white upper walls.',
+    -mainHalfW,
+    1,
+    zBack,
+    mainHalfW,
+    1,
+    zFront,
+    'minecraft:deepslate_bricks',
+  );
+  pushFill(
+    p1,
+    p1Title,
+    'West Wing Deepslate Foundation',
+    'Extend a dark deepslate brick foundation under the western wing.',
+    -totalHalfW,
+    0,
+    wingZ1,
+    -(mainHalfW + 1),
+    1,
+    wingZ2,
+    'minecraft:deepslate_bricks',
+  );
+  pushFill(
+    p1,
+    p1Title,
+    'East Wing Deepslate Foundation',
+    'Extend a dark deepslate brick foundation under the eastern wing.',
+    mainHalfW + 1,
+    0,
+    wingZ1,
+    totalHalfW,
+    1,
+    wingZ2,
+    'minecraft:deepslate_bricks',
+  );
+  pushFill(
+    p1,
+    p1Title,
+    'Portico Blackstone Border',
+    'Frame the front portico veranda in polished blackstone bricks.',
+    -porticoW,
+    1,
+    zFront + 1,
+    porticoW,
+    1,
+    zFront + 4,
+    'minecraft:polished_blackstone_bricks',
+  );
+  pushFill(
+    p1,
+    p1Title,
+    'Portico Quartz Veranda Inlay',
+    'Inlay bright white quartz inside the dark blackstone veranda border.',
+    -(porticoW - 1),
+    1,
+    zFront + 1,
+    porticoW - 1,
+    1,
+    zFront + 3,
+    'minecraft:quartz_block',
+  );
+  pushFill(
+    p1,
+    p1Title,
+    'Grand Portico Steps',
+    'Set stone brick steps ascending onto the contrasting portico deck.',
+    -2,
+    1,
+    zFront + 5,
+    2,
+    1,
+    zFront + 5,
+    'minecraft:stone_brick_stairs[facing=north]',
+  );
+  pushSet(
+    p1,
+    p1Title,
+    'West Step Cheek Block',
+    'Flank the portico steps with crisp white quartz cheek blocks.',
+    -3,
+    1,
+    zFront + 5,
+    'minecraft:quartz_block',
+  );
+  pushSet(
+    p1,
+    p1Title,
+    'East Step Cheek Block',
+    'Mirror the white quartz cheek block on the eastern side of the steps.',
+    3,
+    1,
+    zFront + 5,
+    'minecraft:quartz_block',
+  );
+
+  // West Reflection Pond: Polished Deepslate vs Water & Blue Ice + Lime Glazed Fountain
+  const pondX1 = -(yardR - 4);
+  const pondX2 = -5;
+  const pondZ1 = zFront + 7;
+  const pondZ2 = Math.min(yardR - 4, zFront + 11);
+  const pondCX = Math.round((pondX1 + pondX2) / 2);
+  const pondCZ = Math.round((pondZ1 + pondZ2) / 2);
+  pushFill(
+    p1,
+    p1Title,
+    'Reflection Pool Deepslate Rim',
+    'Border the western reflection pond with smooth polished deepslate.',
+    pondX1 - 1,
+    0,
+    pondZ1 - 1,
+    pondX2 + 1,
+    0,
+    pondZ2 + 1,
+    'minecraft:polished_deepslate',
+  );
+  pushFill(
+    p1,
+    p1Title,
+    'Reflection Pool Blue Ice Floor',
+    'Line the pond basin with luminous blue ice beneath the water.',
+    pondX1,
+    -1,
+    pondZ1,
+    pondX2,
+    -1,
+    pondZ2,
+    'minecraft:blue_ice',
+  );
+  pushFill(
+    p1,
+    p1Title,
+    'Reflection Pool Water',
+    'Fill the reflection basin with clear water.',
+    pondX1,
+    0,
+    pondZ1,
+    pondX2,
+    0,
+    pondZ2,
+    'minecraft:water',
+  );
+  pushSet(
+    p1,
+    p1Title,
+    'Fountain Lime Glazed Plinth',
+    'Place a patterned lime glazed terracotta pedestal in the center of the pond.',
+    pondCX,
+    0,
+    pondCZ,
+    'minecraft:lime_glazed_terracotta',
+  );
+  pushSet(
+    p1,
+    p1Title,
+    'Fountain Gold Finial',
+    'Top the pond centerpiece with burnished gold and a lantern.',
+    pondCX,
+    1,
+    pondCZ,
+    'minecraft:gold_block',
+  );
+  pushSet(
+    p1,
+    p1Title,
+    'Fountain Center Lantern',
+    'Crown the reflection pool pedestal with a warm lantern.',
+    pondCX,
+    2,
+    pondCZ,
+    'minecraft:lantern',
+  );
+
+  // ============================================================================
+  // PHASE 2: Contrasting Facades, Quartz Columns & Lime Glazed Accents
+  // ============================================================================
+  const p2 = 'mansion-walls';
+  const p2Title = '02. Contrasting Facades & Lime Accents';
+
+  pushFill(
+    p2,
+    p2Title,
+    'Main Hall White Concrete Shell',
+    'Raise the bright white two-story central hall above the dark plinth.',
+    -mainHalfW,
+    2,
+    zBack,
+    mainHalfW,
+    upperWallTop,
+    zFront,
+    'minecraft:white_concrete',
+    'hollow',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'Quartz Water-Table Collar',
+    'Wrap a crisp quartz base molding around the bottom of the main hall walls.',
+    -mainHalfW,
+    2,
+    zBack,
+    mainHalfW,
+    2,
+    zFront,
+    'minecraft:quartz_block',
+    'outline',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'Lime Glazed Belt Frieze',
+    'Ring the central hall at balcony level with vibrant lime glazed terracotta accents.',
+    -mainHalfW,
+    deckY,
+    zBack,
+    mainHalfW,
+    deckY,
+    zFront,
+    'minecraft:lime_glazed_terracotta[facing=south]',
+    'outline',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'Quartz Upper Stringcourse',
+    'Highlight the lime belt frieze with a contrasting white quartz ledge.',
+    -mainHalfW,
+    deckY + 1,
+    zBack,
+    mainHalfW,
+    deckY + 1,
+    zFront,
+    'minecraft:quartz_block',
+    'outline',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'Lime Glazed Eave Cornice',
+    'Trace the upper roofline beneath the eaves in patterned lime glazed terracotta.',
+    -mainHalfW,
+    upperWallTop,
+    zBack,
+    mainHalfW,
+    upperWallTop,
+    zFront,
+    'minecraft:lime_glazed_terracotta[facing=north]',
+    'outline',
+  );
+
+  // Inverted Dark Wings: Polished Deepslate Walls + Quartz Quoins + Lime Accent Band
+  pushFill(
+    p2,
+    p2Title,
+    'West Wing Dark Deepslate Shell',
+    'Contrast the white central hall with a dark polished deepslate west wing.',
+    -totalHalfW,
+    2,
+    wingZ1,
+    -mainHalfW,
+    wingTop,
+    wingZ2,
+    'minecraft:polished_deepslate',
+    'hollow',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'East Wing Dark Deepslate Shell',
+    'Mirror the dark polished deepslate contrast along the eastern wing.',
+    mainHalfW,
+    2,
+    wingZ1,
+    totalHalfW,
+    wingTop,
+    wingZ2,
+    'minecraft:polished_deepslate',
+    'hollow',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'West Wing Lime Cornice Accent',
+    'Highlight the dark western wing cornice with lime glazed terracotta.',
+    -totalHalfW,
+    wingTop,
+    wingZ1,
+    -mainHalfW,
+    wingTop,
+    wingZ2,
+    'minecraft:lime_glazed_terracotta[facing=west]',
+    'outline',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'East Wing Lime Cornice Accent',
+    'Highlight the dark eastern wing cornice with lime glazed terracotta.',
+    mainHalfW,
+    wingTop,
+    wingZ1,
+    totalHalfW,
+    wingTop,
+    wingZ2,
+    'minecraft:lime_glazed_terracotta[facing=east]',
+    'outline',
+  );
+
+  // Dark Deepslate Brick Pilasters framing the White Concrete Main Hall
+  for (const [lx, lz, label] of [
+    [-mainHalfW, zBack, 'North-West'],
+    [mainHalfW, zBack, 'North-East'],
+    [-mainHalfW, zFront, 'South-West'],
+    [mainHalfW, zFront, 'South-East'],
+    [-porticoW, zFront, 'West Portico'],
+    [porticoW, zFront, 'East Portico'],
+  ] as const) {
+    pushFill(
+      p2,
+      p2Title,
+      `${label} Deepslate Pilaster`,
+      'Frame the white concrete facade with dark deepslate brick pilasters.',
+      lx,
+      2,
+      lz,
+      lx,
+      upperWallTop,
+      lz,
+      'minecraft:deepslate_bricks',
+    );
+  }
+
+  // White Quartz Corner Quoins framing the Dark Deepslate Wings
+  for (const [wx, wz, wLabel] of [
+    [-totalHalfW, wingZ1, 'West Wing North'],
+    [-totalHalfW, wingZ2, 'West Wing South'],
+    [totalHalfW, wingZ1, 'East Wing North'],
+    [totalHalfW, wingZ2, 'East Wing South'],
+  ] as const) {
+    pushFill(
+      p2,
+      p2Title,
+      `${wLabel} Quartz Quoin`,
+      'Accent the dark wing corners with bright white quartz columns.',
+      wx,
+      2,
+      wz,
+      wx,
+      wingTop,
+      wz,
+      'minecraft:quartz_pillar',
+    );
+  }
+
+  // Contrasting Clear vs. Tinted Glass Windows & Lime Glazed Sills
+  const outerWinMin = porticoW + 1;
+  const outerWinMax = mainHalfW - 2;
+  if (outerWinMax >= outerWinMin) {
+    pushFill(
+      p2,
+      p2Title,
+      'West Lower Bay Window',
+      'Set tall clear glass panes into the western front bay.',
+      -outerWinMax,
+      3,
+      zFront,
+      -outerWinMin,
+      5,
+      zFront,
+      'minecraft:glass_pane',
+    );
+    pushFill(
+      p2,
+      p2Title,
+      'West Window Lime Sill',
+      'Underline the western ground bay with lime glazed terracotta trim.',
+      -outerWinMax,
+      2,
+      zFront,
+      -outerWinMin,
+      2,
+      zFront,
+      'minecraft:lime_glazed_terracotta[facing=south]',
+    );
+    pushFill(
+      p2,
+      p2Title,
+      'East Lower Bay Window',
+      'Set tall clear glass panes into the eastern front bay.',
+      outerWinMin,
+      3,
+      zFront,
+      outerWinMax,
+      5,
+      zFront,
+      'minecraft:glass_pane',
+    );
+    pushFill(
+      p2,
+      p2Title,
+      'East Window Lime Sill',
+      'Underline the eastern ground bay with lime glazed terracotta trim.',
+      outerWinMin,
+      2,
+      zFront,
+      outerWinMax,
+      2,
+      zFront,
+      'minecraft:lime_glazed_terracotta[facing=south]',
+    );
+    pushFill(
+      p2,
+      p2Title,
+      'West Upper Tinted Window',
+      'Contrast the white second story with dark tinted glass windows.',
+      -outerWinMax,
+      9,
+      zFront,
+      -outerWinMin,
+      10,
+      zFront,
+      'minecraft:tinted_glass',
+    );
+    pushFill(
+      p2,
+      p2Title,
+      'East Upper Tinted Window',
+      'Mirror dark tinted glass windows on the eastern upper bay.',
+      outerWinMin,
+      9,
+      zFront,
+      outerWinMax,
+      10,
+      zFront,
+      'minecraft:tinted_glass',
+    );
+  }
+
+  pushFill(
+    p2,
+    p2Title,
+    'Portico West Glass Bay',
+    'Flank the grand entrance with clear glass panels.',
+    -(porticoW - 1),
+    3,
+    zFront,
+    -2,
+    5,
+    zFront,
+    'minecraft:glass_pane',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'Portico East Glass Bay',
+    'Mirror clear glass panels east of the grand entrance.',
+    2,
+    3,
+    zFront,
+    porticoW - 1,
+    5,
+    zFront,
+    'minecraft:glass_pane',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'Rear Lower Garden Windows',
+    'Open wide clear windows facing the rear manor garden.',
+    -(mainHalfW - 3),
+    3,
+    zBack,
+    mainHalfW - 3,
+    5,
+    zBack,
+    'minecraft:glass_pane',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'Rear Upper Tinted Windows',
+    'Pair smoked tinted glass across the upper rear facade.',
+    -(mainHalfW - 3),
+    9,
+    zBack,
+    mainHalfW - 3,
+    10,
+    zBack,
+    'minecraft:tinted_glass',
+  );
+
+  // Dark Wing Windows framed with Lime Sills
+  pushFill(
+    p2,
+    p2Title,
+    'West Wing Parlor Window',
+    'Set clear parlor windows into the dark deepslate west wing.',
+    -(totalHalfW - 1),
+    3,
+    wingZ2,
+    -(mainHalfW + 1),
+    4,
+    wingZ2,
+    'minecraft:glass_pane',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'East Wing Library Window',
+    'Set clear library windows into the dark deepslate east wing.',
+    mainHalfW + 1,
+    3,
+    wingZ2,
+    totalHalfW - 1,
+    4,
+    wingZ2,
+    'minecraft:glass_pane',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'East Wing Conservatory Glass',
+    'Open a long side window along the eastern library wall.',
+    totalHalfW,
+    3,
+    wingZ1 + 2,
+    totalHalfW,
+    5,
+    wingZ2 - 2,
+    'minecraft:tinted_glass',
+  );
+
+  // Grand Portico Fluted Quartz Columns, Gold Capitals & Dark Balcony Railings
+  for (const px of [-porticoW, -2, 2, porticoW]) {
+    pushFill(
+      p2,
+      p2Title,
+      `Portico Quartz Column (${px})`,
+      'Raise fluted white quartz columns along the front portico.',
+      px,
+      2,
+      zFront + 4,
+      px,
+      wingTop - 1,
+      zFront + 4,
+      'minecraft:quartz_pillar',
+    );
+    pushSet(
+      p2,
+      p2Title,
+      `Portico Gold Capital (${px})`,
+      'Crown each quartz portico column with a gleaming gold block capital.',
+      px,
+      wingTop,
+      zFront + 4,
+      'minecraft:gold_block',
+    );
+  }
+  pushFill(
+    p2,
+    p2Title,
+    'Portico Balcony Quartz Coping',
+    'Trim the upper front balcony edge with white quartz.',
+    -porticoW,
+    deckY,
+    zFront + 1,
+    porticoW,
+    deckY,
+    zFront + 4,
+    'minecraft:quartz_block',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'Portico Balcony Dark Oak Deck',
+    'Inlay rich dark oak planks across the upper portico balcony.',
+    -(porticoW - 1),
+    deckY,
+    zFront + 1,
+    porticoW - 1,
+    deckY,
+    zFront + 3,
+    'minecraft:dark_oak_planks',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'Portico Wrought-Iron Railing',
+    'Contrast the white quartz coping with a dark nether-brick balcony rail.',
+    -porticoW,
+    deckY + 1,
+    zFront + 1,
+    porticoW,
+    deckY + 1,
+    zFront + 4,
+    'minecraft:nether_brick_fence',
+    'outline',
+  );
+  pushFill(
+    p2,
+    p2Title,
+    'Clear Portico Balcony Threshold',
+    'Keep the upper balcony wall edge open.',
+    -(porticoW - 1),
+    deckY + 1,
+    zFront + 1,
+    porticoW - 1,
+    deckY + 1,
+    zFront + 1,
+    'minecraft:air',
+  );
+  pushSet(
+    p2,
+    p2Title,
+    'Portico West Hanging Lantern',
+    'Suspend a warm lantern beneath the upper portico deck.',
+    -2,
+    wingTop,
+    zFront + 3,
+    'minecraft:lantern[hanging=true]',
+  );
+  pushSet(
+    p2,
+    p2Title,
+    'Portico East Hanging Lantern',
+    'Suspend a matching eastern lantern beneath the portico deck.',
+    2,
+    wingTop,
+    zFront + 3,
+    'minecraft:lantern[hanging=true]',
+  );
+
+  // ============================================================================
+  // PHASE 3: Teal Prismarine Roof, Quartz Eaves & Twin Brick-Copper Chimneys
+  // ============================================================================
+  const p3 = 'mansion-roof';
+  const p3Title = '03. Teal Roof, Quartz Eaves & Chimneys';
+
+  for (let step = 0; step <= mainHalfW; step++) {
+    const ry = upperWallTop + 1 + step;
+    const rx = mainHalfW + 1 - step;
+    pushFill(
+      p3,
+      p3Title,
+      `West Dark Prismarine Roof (Tier ${step + 1})`,
+      'Step the deep teal dark prismarine roof slope upward on the west side.',
+      -rx,
+      ry,
+      zBack,
+      -rx,
+      ry,
+      zFront,
+      'minecraft:dark_prismarine',
+    );
+    pushFill(
+      p3,
+      p3Title,
+      `East Dark Prismarine Roof (Tier ${step + 1})`,
+      'Mirror the deep teal dark prismarine roof slope on the east side.',
+      rx,
+      ry,
+      zBack,
+      rx,
+      ry,
+      zFront,
+      'minecraft:dark_prismarine',
+    );
+
+    // Contrasting White Quartz Bargeboards overhanging Front & Rear Gables
+    pushSet(
+      p3,
+      p3Title,
+      `Front West Quartz Eave (${step + 1})`,
+      'Trim the dark prismarine roof edge in crisp white quartz.',
+      -rx,
+      ry,
+      zFront + 1,
+      'minecraft:quartz_block',
+    );
+    pushSet(
+      p3,
+      p3Title,
+      `Front East Quartz Eave (${step + 1})`,
+      'Trim the eastern front roof edge in crisp white quartz.',
+      rx,
+      ry,
+      zFront + 1,
+      'minecraft:quartz_block',
+    );
+    pushSet(
+      p3,
+      p3Title,
+      `Rear West Quartz Eave (${step + 1})`,
+      'Trim the western rear roof edge in crisp white quartz.',
+      -rx,
+      ry,
+      zBack - 1,
+      'minecraft:quartz_block',
+    );
+    pushSet(
+      p3,
+      p3Title,
+      `Rear East Quartz Eave (${step + 1})`,
+      'Trim the eastern rear roof edge in crisp white quartz.',
+      rx,
+      ry,
+      zBack - 1,
+      'minecraft:quartz_block',
+    );
+
+    if (step < mainHalfW) {
+      const gx = mainHalfW - step;
+      const bandBlock =
+        step % 2 === 0 ? 'minecraft:white_concrete' : 'minecraft:deepslate_bricks';
+      pushFill(
+        p3,
+        p3Title,
+        `Front Contrast Gable (Tier ${step + 1})`,
+        'Alternate white concrete and deepslate bricks across the front gable.',
+        -gx,
+        ry,
+        zFront,
+        gx,
+        ry,
+        zFront,
+        bandBlock,
+      );
+      pushFill(
+        p3,
+        p3Title,
+        `Rear Contrast Gable (Tier ${step + 1})`,
+        'Alternate white concrete and deepslate bricks across the rear gable.',
+        -gx,
+        ry,
+        zBack,
+        gx,
+        ry,
+        zBack,
+        bandBlock,
+      );
+      pushSet(
+        p3,
+        p3Title,
+        `Front Lime Gable Crest (${step + 1})`,
+        'Run a vertical lime glazed terracotta accent stripe up the front gable.',
+        0,
+        ry,
+        zFront,
+        'minecraft:lime_glazed_terracotta[facing=south]',
+      );
+      pushSet(
+        p3,
+        p3Title,
+        `Rear Lime Gable Crest (${step + 1})`,
+        'Run a vertical lime glazed terracotta accent stripe up the rear gable.',
+        0,
+        ry,
+        zBack,
+        'minecraft:lime_glazed_terracotta[facing=north]',
+      );
+    }
+  }
+
+  pushFill(
+    p3,
+    p3Title,
+    'Lime Glazed Roof Ridge',
+    'Crown the dark prismarine roof peak with a vibrant lime glazed ridge.',
+    0,
+    peakY,
+    zBack - 1,
+    0,
+    peakY,
+    zFront + 1,
+    'minecraft:lime_glazed_terracotta[facing=south]',
+  );
+  pushSet(
+    p3,
+    p3Title,
+    'Front Roof Gold Finial',
+    'Top the front gable apex with a shining gold block finial.',
+    0,
+    peakY + 1,
+    zFront + 1,
+    'minecraft:gold_block',
+  );
+  pushSet(
+    p3,
+    p3Title,
+    'Rear Roof Gold Finial',
+    'Top the rear gable apex with a matching gold block finial.',
+    0,
+    peakY + 1,
+    zBack - 1,
+    'minecraft:gold_block',
+  );
+
+  // Dual-Wood Wing Rooftop Terraces with Quartz Coping & Nether-Brick Railings
+  pushFill(
+    p3,
+    p3Title,
+    'West Terrace Quartz Coping',
+    'Edge the western rooftop terrace in bright white quartz.',
+    -(totalHalfW + 1),
+    deckY,
+    wingZ1 - 1,
+    -(mainHalfW + 1),
+    deckY,
+    wingZ2 + 1,
+    'minecraft:quartz_block',
+  );
+  pushFill(
+    p3,
+    p3Title,
+    'West Terrace Dark Oak Deck',
+    'Contrast the white quartz coping with a rich dark oak terrace floor.',
+    -totalHalfW,
+    deckY,
+    wingZ1,
+    -(mainHalfW + 1),
+    deckY,
+    wingZ2,
+    'minecraft:dark_oak_planks',
+  );
+  pushFill(
+    p3,
+    p3Title,
+    'West Terrace Dark Balustrade',
+    'Enclose the western terrace with a dark nether-brick balustrade.',
+    -totalHalfW,
+    deckY + 1,
+    wingZ1,
+    -(mainHalfW + 1),
+    deckY + 1,
+    wingZ2,
+    'minecraft:nether_brick_fence',
+    'outline',
+  );
+  pushFill(
+    p3,
+    p3Title,
+    'East Terrace Quartz Coping',
+    'Edge the eastern rooftop terrace in bright white quartz.',
+    mainHalfW + 1,
+    deckY,
+    wingZ1 - 1,
+    totalHalfW + 1,
+    deckY,
+    wingZ2 + 1,
+    'minecraft:quartz_block',
+  );
+  pushFill(
+    p3,
+    p3Title,
+    'East Terrace Oak Deck',
+    'Pair warm honey oak planks inside the eastern quartz coping.',
+    mainHalfW + 1,
+    deckY,
+    wingZ1,
+    totalHalfW,
+    deckY,
+    wingZ2,
+    'minecraft:oak_planks',
+  );
+  pushFill(
+    p3,
+    p3Title,
+    'East Terrace Dark Balustrade',
+    'Enclose the eastern terrace with a dark nether-brick balustrade.',
+    mainHalfW + 1,
+    deckY + 1,
+    wingZ1,
+    totalHalfW,
+    deckY + 1,
+    wingZ2,
+    'minecraft:nether_brick_fence',
+    'outline',
+  );
+  pushSet(
+    p3,
+    p3Title,
+    'West Terrace Soul Lantern',
+    'Accent the dark western terrace corner with a cyan soul lantern.',
+    -totalHalfW,
+    deckY + 2,
+    wingZ2,
+    'minecraft:soul_lantern',
+  );
+  pushSet(
+    p3,
+    p3Title,
+    'East Terrace Warm Lantern',
+    'Contrast the eastern terrace corner with a warm amber lantern.',
+    totalHalfW,
+    deckY + 2,
+    wingZ2,
+    'minecraft:lantern',
+  );
+
+  // Twin Brick Chimneys with Lime Glazed Collars & Copper Caps
+  const chimZ = Math.round((wingZ1 + wingZ2) / 2);
+  for (const [cLabel, cx1, cx2, flueX] of [
+    ['West', -(totalHalfW + 1), -totalHalfW, -totalHalfW],
+    ['East', totalHalfW, totalHalfW + 1, totalHalfW],
+  ] as const) {
+    pushFill(
+      p3,
+      p3Title,
+      `${cLabel} Red Brick Chimney`,
+      'Raise a warm red brick chimney shaft along the outer wing.',
+      cx1,
+      1,
+      chimZ - 1,
+      cx2,
+      upperWallTop,
+      chimZ + 1,
+      'minecraft:bricks',
+    );
+    pushFill(
+      p3,
+      p3Title,
+      `${cLabel} Chimney Lime Collar`,
+      'Wrap the brick chimney crown in a vibrant lime glazed terracotta band.',
+      cx1,
+      upperWallTop + 1,
+      chimZ - 1,
+      cx2,
+      upperWallTop + 1,
+      chimZ + 1,
+      'minecraft:lime_glazed_terracotta',
+    );
+    pushFill(
+      p3,
+      p3Title,
+      `${cLabel} Chimney Copper Cap`,
+      'Finish the chimney shaft with burnished copper blocks.',
+      cx1,
+      upperWallTop + 2,
+      chimZ - 1,
+      cx2,
+      upperWallTop + 2,
+      chimZ + 1,
+      'minecraft:copper_block',
+    );
+    pushSet(
+      p3,
+      p3Title,
+      `${cLabel} Chimney Flue Smoke`,
+      'Top the copper chimney cap with a smoking hearth campfire.',
+      flueX,
+      upperWallTop + 3,
+      chimZ,
+      'minecraft:campfire',
+    );
+  }
+
+  // ============================================================================
+  // PHASE 4: Checkerboard Ballroom, Imperial Staircase & Contrast Rooms
+  // ============================================================================
+  const p4 = 'mansion-interior';
+  const p4Title = '04. Checkerboard Interiors & Staircase';
+
+  // Doorways & Wing Archways
+  pushFill(
+    p4,
+    p4Title,
+    'Grand Mansion Entrance',
+    'Carve the double-height entrance doorway from the front portico.',
+    -1,
+    2,
+    zFront,
+    1,
+    5,
+    zFront,
+    'minecraft:air',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'Upper Portico Balcony Door',
+    'Open the second-story doorway onto the front portico balcony.',
+    -1,
+    deckY + 1,
+    zFront,
+    1,
+    deckY + 3,
+    zFront,
+    'minecraft:air',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'West Parlor Archway',
+    'Open an interior archway connecting the white hall to the dark parlor wing.',
+    -mainHalfW,
+    2,
+    chimZ - 1,
+    -mainHalfW,
+    4,
+    chimZ + 1,
+    'minecraft:air',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'East Library Archway',
+    'Open an interior archway connecting the white hall to the library wing.',
+    mainHalfW,
+    2,
+    chimZ - 1,
+    mainHalfW,
+    4,
+    chimZ + 1,
+    'minecraft:air',
+  );
+
+  // Second-Floor Hall Gallery & Wing Terrace Doors
+  pushFill(
+    p4,
+    p4Title,
+    'Second-Story Dark Oak Gallery Border',
+    'Frame the upper gallery deck with dark oak planks.',
+    -(mainHalfW - 1),
+    deckY,
+    zBack + 1,
+    mainHalfW - 1,
+    deckY,
+    zFront - 1,
+    'minecraft:dark_oak_planks',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'Second-Story Oak Gallery Center',
+    'Contrast the dark oak border with warm oak planks inside.',
+    -(mainHalfW - 2),
+    deckY,
+    zBack + 2,
+    mainHalfW - 2,
+    deckY,
+    zFront - 2,
+    'minecraft:oak_planks',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'West Balcony Terrace Door',
+    'Open the second-floor doorway onto the western rooftop terrace.',
+    -(mainHalfW + 1),
+    deckY + 1,
+    chimZ - 1,
+    -mainHalfW,
+    deckY + 3,
+    chimZ + 1,
+    'minecraft:air',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'East Balcony Terrace Door',
+    'Open the second-floor doorway onto the eastern rooftop terrace.',
+    mainHalfW,
+    deckY + 1,
+    chimZ - 1,
+    mainHalfW + 1,
+    deckY + 3,
+    chimZ + 1,
+    'minecraft:air',
+  );
+
+  // High-Contrast Ballroom Floor: Blackstone + Quartz + Lime Glazed + Dual Carpet
+  pushFill(
+    p4,
+    p4Title,
+    'Ballroom Blackstone Border',
+    'Inlay a polished blackstone frame around the ground-floor ballroom.',
+    -(mainHalfW - 1),
+    1,
+    zBack + 1,
+    mainHalfW - 1,
+    1,
+    zFront - 1,
+    'minecraft:polished_blackstone_bricks',
+    'outline',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'Ballroom Quartz Floor Field',
+    'Pave the grand ballroom in gleaming white quartz contrasting the border.',
+    -(mainHalfW - 2),
+    1,
+    zBack + 2,
+    mainHalfW - 2,
+    1,
+    zFront - 2,
+    'minecraft:quartz_block',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'Lime Glazed Ballroom Mosaic Ring',
+    'Set a symmetrical lime glazed terracotta mosaic ring into the quartz floor.',
+    -3,
+    1,
+    -5,
+    3,
+    1,
+    -1,
+    'minecraft:lime_glazed_terracotta[facing=east]',
+    'outline',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'Blackstone Center Medallion',
+    'Contrast the lime glazed mosaic ring with a dark blackstone centerpiece.',
+    -2,
+    1,
+    -4,
+    2,
+    1,
+    -2,
+    'minecraft:polished_blackstone_bricks',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'Crimson & Lime Entry Runner',
+    'Lay a vibrant lime carpet runner bordered by red carpet accents.',
+    -1,
+    2,
+    zBack + 3,
+    1,
+    2,
+    zFront - 1,
+    'minecraft:lime_carpet',
+  );
+  pushSet(
+    p4,
+    p4Title,
+    'Foyer Red Carpet Accent',
+    'Place a contrasting crimson focal square in the center of the runner.',
+    0,
+    2,
+    -3,
+    'minecraft:red_carpet',
+  );
+
+  // Contrasting Wing Floors: Warm Acacia Parlor vs Deep Dark-Oak Library
+  pushFill(
+    p4,
+    p4Title,
+    'West Parlor Acacia Floor',
+    'Finish the dark-walled western parlor in contrasting warm acacia planks.',
+    -(totalHalfW - 1),
+    1,
+    wingZ1 + 1,
+    -(mainHalfW + 1),
+    1,
+    wingZ2 - 1,
+    'minecraft:acacia_planks',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'East Library Dark Oak Floor',
+    'Finish the eastern library wing in rich dark oak planks.',
+    mainHalfW + 1,
+    1,
+    wingZ1 + 1,
+    totalHalfW - 1,
+    1,
+    wingZ2 - 1,
+    'minecraft:dark_oak_planks',
+  );
+
+  // Imperial Staircase (Dark Oak Stairs + Quartz Stringer + Iron Banister + Gold Newel)
+  pushFill(
+    p4,
+    p4Title,
+    'Open Stairwell Gallery Void',
+    'Cut the stairwell opening through the second-story floor.',
+    2,
+    deckY,
+    -6,
+    3,
+    deckY,
+    -1,
+    'minecraft:air',
+  );
+  for (let s = 0; s < 6; s++) {
+    pushFill(
+      p4,
+      p4Title,
+      `Imperial Staircase (Step ${s + 1})`,
+      'Climb toward the gallery on dark oak stairs.',
+      2,
+      2 + s,
+      -1 - s,
+      3,
+      2 + s,
+      -1 - s,
+      'minecraft:dark_oak_stairs[facing=north]',
+    );
+  }
+  pushFill(
+    p4,
+    p4Title,
+    'Stairwell Iron Banister',
+    'Guard the upper stairwell edge with dark iron bars.',
+    1,
+    deckY + 1,
+    -6,
+    1,
+    deckY + 1,
+    -1,
+    'minecraft:iron_bars',
+  );
+  pushSet(
+    p4,
+    p4Title,
+    'Stairwell Gold Newel',
+    'Accent the gallery stair post with a burnished gold finial.',
+    1,
+    deckY + 2,
+    -1,
+    'minecraft:gold_block',
+  );
+
+  // West Parlor Brick-and-Copper Hearth & East Library Bookshelves + Blue-Ice Planters
+  pushSet(
+    p4,
+    p4Title,
+    'Parlor Hearth Campfire',
+    'Light a cozy hearth inside the western brick fireplace.',
+    -(totalHalfW - 1),
+    2,
+    chimZ,
+    'minecraft:campfire',
+  );
+  pushSet(
+    p4,
+    p4Title,
+    'Parlor Iron Hearth Grate',
+    'Set wrought iron bars over the crackling parlor fire.',
+    -(totalHalfW - 1),
+    3,
+    chimZ,
+    'minecraft:iron_bars',
+  );
+  pushSet(
+    p4,
+    p4Title,
+    'Parlor Copper Mantel',
+    'Crown the hearth with a warm metallic copper mantel.',
+    -(totalHalfW - 1),
+    4,
+    chimZ,
+    'minecraft:copper_block',
+  );
+  pushFill(
+    p4,
+    p4Title,
+    'East Library Bookshelf Wall',
+    'Line the eastern wing with tall manor bookshelves.',
+    totalHalfW - 1,
+    2,
+    wingZ1 + 1,
+    totalHalfW - 1,
+    4,
+    wingZ2 - 1,
+    'minecraft:bookshelf',
+  );
+  pushSet(
+    p4,
+    p4Title,
+    'Conservatory Lime Planter',
+    'Accent the library hearth corner with a lime glazed terracotta pedestal.',
+    totalHalfW - 1,
+    2,
+    chimZ,
+    'minecraft:lime_glazed_terracotta',
+  );
+  pushSet(
+    p4,
+    p4Title,
+    'Conservatory Blue Ice Block',
+    'Pair a glowing blue ice accent atop the lime glazed pedestal.',
+    totalHalfW - 1,
+    3,
+    chimZ,
+    'minecraft:blue_ice',
+  );
+  pushSet(
+    p4,
+    p4Title,
+    'Conservatory Soul Lantern',
+    'Set a cyan soul lantern atop the blue ice block in the library alcove.',
+    totalHalfW - 1,
+    4,
+    chimZ,
+    'minecraft:soul_lantern',
+  );
+
+  // Vaulted Hall Chandelier (Iron Rod + Gold Ring + Dual Lanterns)
+  pushFill(
+    p4,
+    p4Title,
+    'Chandelier Iron Drop Rod',
+    'Suspend a dark iron chandelier chain from the lime glazed roof ridge.',
+    0,
+    upperWallTop,
+    -3,
+    0,
+    peakY - 1,
+    -3,
+    'minecraft:iron_bars',
+  );
+  pushSet(
+    p4,
+    p4Title,
+    'Chandelier Gold Hub',
+    'Anchor the vaulted chandelier with a gleaming gold hub.',
+    0,
+    upperWallTop - 1,
+    -3,
+    'minecraft:gold_block',
+  );
+  pushSet(
+    p4,
+    p4Title,
+    'Upper Hall Chandelier Lantern',
+    'Hang a warm brass lantern beneath the gold chandelier hub.',
+    0,
+    upperWallTop - 2,
+    -3,
+    'minecraft:lantern[hanging=true]',
+  );
+  pushSet(
+    p4,
+    p4Title,
+    'Foyer Entry Lantern',
+    'Hang a warm entrance lantern over the ground foyer runner.',
+    0,
+    deckY - 1,
+    0,
+    'minecraft:lantern[hanging=true]',
+  );
+
+  // ============================================================================
+  // PHASE 5: Contrast Driveway, Deepslate-Iron Wall & Copper Pavilion
+  // ============================================================================
+  const p5 = 'mansion-grounds';
+  const p5Title = '05. Contrast Courtyard, Gate & Pavilion';
+
+  pushFill(
+    p5,
+    p5Title,
+    'Quartz Driveway Curbs',
+    'Frame the front estate driveway with crisp white quartz curbs.',
+    -2,
+    0,
+    zFront + 6,
+    2,
+    0,
+    yardR - 1,
+    'minecraft:quartz_block',
+  );
+  pushFill(
+    p5,
+    p5Title,
+    'Blackstone Driveway Center',
+    'Pave the driveway center in contrasting polished blackstone bricks.',
+    -1,
+    0,
+    zFront + 6,
+    1,
+    0,
+    yardR - 1,
+    'minecraft:polished_blackstone_bricks',
+  );
+  for (let dz = zFront + 7; dz <= yardR - 2; dz += 3) {
+    pushSet(
+      p5,
+      p5Title,
+      `Driveway Lime Medallion (${dz})`,
+      'Inlay vibrant lime glazed stepping accents down the blackstone drive.',
+      0,
+      0,
+      dz,
+      'minecraft:lime_glazed_terracotta[facing=south]',
+    );
+  }
+
+  pushFill(
+    p5,
+    p5Title,
+    'Estate Deepslate Perimeter Wall',
+    'Enclose the estate grounds with a dark deepslate brick dwarf wall.',
+    -(yardR - 2),
+    1,
+    -(yardR - 2),
+    yardR - 2,
+    1,
+    yardR - 2,
+    'minecraft:deepslate_bricks',
+    'outline',
+  );
+  pushFill(
+    p5,
+    p5Title,
+    'Estate Wrought-Iron Crest',
+    'Top the deepslate boundary wall with dark iron bars.',
+    -(yardR - 2),
+    2,
+    -(yardR - 2),
+    yardR - 2,
+    2,
+    yardR - 2,
+    'minecraft:iron_bars',
+    'outline',
+  );
+  pushFill(
+    p5,
+    p5Title,
+    'Open Estate Carriage Gate',
+    'Clear the wide front carriage entrance through the perimeter wall.',
+    -2,
+    1,
+    yardR - 2,
+    2,
+    2,
+    yardR - 2,
+    'minecraft:air',
+  );
+  for (const [gx, gLabel] of [
+    [-3, 'West'],
+    [3, 'East'],
+  ] as const) {
+    pushFill(
+      p5,
+      p5Title,
+      `${gLabel} Quartz Gate Pier`,
+      'Raise white quartz gate piers contrasting against the iron perimeter.',
+      gx,
+      1,
+      yardR - 2,
+      gx,
+      3,
+      yardR - 2,
+      'minecraft:quartz_pillar',
+    );
+    pushSet(
+      p5,
+      p5Title,
+      `${gLabel} Gate Gold Cap`,
+      'Crown each quartz gate pier with a gleaming gold block.',
+      gx,
+      4,
+      yardR - 2,
+      'minecraft:gold_block',
+    );
+    pushSet(
+      p5,
+      p5Title,
+      `${gLabel} Gate Lantern`,
+      'Light the manor entrance atop the gold-capped gate piers.',
+      gx,
+      5,
+      yardR - 2,
+      'minecraft:lantern',
+    );
+  }
+
+  // East Copper-and-Prismarine Garden Pavilion over Lime & Quartz Terrace
+  const gzX = Math.min(yardR - 5, totalHalfW - 1);
+  const gzZ = zFront + 8;
+  pushFill(
+    p5,
+    p5Title,
+    'Pavilion Quartz Terrace',
+    'Build a bright white quartz base for the eastern garden pavilion.',
+    gzX - 2,
+    0,
+    gzZ - 2,
+    gzX + 2,
+    0,
+    gzZ + 2,
+    'minecraft:quartz_block',
+  );
+  pushFill(
+    p5,
+    p5Title,
+    'Pavilion Lime Glazed Inlay',
+    'Inlay a patterned lime glazed terracotta mosaic across the pavilion floor.',
+    gzX - 1,
+    0,
+    gzZ - 1,
+    gzX + 1,
+    0,
+    gzZ + 1,
+    'minecraft:lime_glazed_terracotta[facing=north]',
+  );
+  for (const [px, pz, label] of [
+    [gzX - 2, gzZ - 2, 'NW'],
+    [gzX + 2, gzZ - 2, 'NE'],
+    [gzX - 2, gzZ + 2, 'SW'],
+    [gzX + 2, gzZ + 2, 'SE'],
+  ] as const) {
+    pushFill(
+      p5,
+      p5Title,
+      `Pavilion ${label} Quartz Post`,
+      'Raise fluted white quartz columns at the four pavilion corners.',
+      px,
+      1,
+      pz,
+      px,
+      3,
+      pz,
+      'minecraft:quartz_pillar',
+    );
+  }
+  pushFill(
+    p5,
+    p5Title,
+    'Pavilion Copper Eave Frame',
+    'Frame the pavilion canopy in warm metallic copper blocks.',
+    gzX - 2,
+    4,
+    gzZ - 2,
+    gzX + 2,
+    4,
+    gzZ + 2,
+    'minecraft:copper_block',
+  );
+  pushFill(
+    p5,
+    p5Title,
+    'Pavilion Prismarine Crown',
+    'Contrast the copper eaves with a deep teal dark prismarine cap.',
+    gzX - 1,
+    5,
+    gzZ - 1,
+    gzX + 1,
+    5,
+    gzZ + 1,
+    'minecraft:dark_prismarine',
+  );
+  pushSet(
+    p5,
+    p5Title,
+    'Pavilion Soul Lantern',
+    'Suspend a glowing cyan soul lantern beneath the copper roof.',
+    gzX,
+    3,
+    gzZ,
+    'minecraft:soul_lantern[hanging=true]',
+  );
+
+  // Rear Estate Oak Trees
+  for (const [tLabel, tx, tz] of [
+    ['West Estate Oak', -(yardR - 5), -(yardR - 5)],
+    ['East Estate Oak', yardR - 5, -(yardR - 5)],
+  ] as const) {
+    pushFill(
+      p5,
+      p5Title,
+      `${tLabel} Trunk`,
+      'Grow a mature oak trunk in the rear manor gardens.',
+      tx,
+      1,
+      tz,
+      tx,
+      4,
+      tz,
+      'minecraft:oak_log',
+    );
+    pushFill(
+      p5,
+      p5Title,
+      `${tLabel} Canopy`,
+      'Crown the oak tree with persistent non-decaying foliage.',
+      tx - 2,
+      4,
+      tz - 2,
+      tx + 2,
+      5,
+      tz + 2,
+      'minecraft:oak_leaves[persistent=true]',
+    );
+    pushFill(
+      p5,
+      p5Title,
+      `${tLabel} Top`,
+      'Shape the rounded top of the estate oak canopy.',
+      tx - 1,
+      6,
+      tz - 1,
+      tx + 1,
+      6,
+      tz + 1,
+      'minecraft:oak_leaves[persistent=true]',
+    );
+  }
+
+  const totalVolumeOps = steps.reduce((acc, s) => acc + s.volume, 0);
+
+  return {
+    theme,
+    size,
+    steps,
+    aheadOffsetZ: yardR + 2,
+    totalVolumeOps,
+  };
 }
