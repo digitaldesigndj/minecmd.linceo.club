@@ -2302,6 +2302,23 @@ function generateVolcanoLairBlueprint(sizeId: CastleSizeId): CastleBlueprint {
   };
 }
 
+export function getSizeLabelForTheme(themeId: CastleThemeId, sizeId: CastleSizeId): string {
+  if (themeId === 'volcano') {
+    return sizeId === 'outpost' ? 'Compact' : sizeId === 'keep' ? 'Standard' : 'Colossal';
+  }
+  if (themeId === 'mansion') {
+    return sizeId === 'outpost' ? 'Manor' : sizeId === 'keep' ? 'Estate' : 'Grand Mansion';
+  }
+  return sizeId === 'outpost' ? 'Outpost' : sizeId === 'keep' ? 'Royal Keep' : 'Citadel';
+}
+
+export function getDatapackFunctionId(themeId: CastleThemeId, sizeId: CastleSizeId): string {
+  const sizeSlug = getSizeLabelForTheme(themeId, sizeId)
+    .toLowerCase()
+    .replace(/\s+/g, '_');
+  return `${themeId}/${sizeSlug}`;
+}
+
 export function generateMcfunctionScript(
   blueprint: CastleBlueprint,
   options: {
@@ -2309,13 +2326,17 @@ export function generateMcfunctionScript(
     coordMode: CoordinateMode;
     origin: OriginCoords;
     anchor: PlacementAnchor;
+    functionId?: string;
   },
 ): string {
+  const fnId =
+    options.functionId ?? getDatapackFunctionId(blueprint.theme.id, blueprint.size.id);
+  const sizeLabel = getSizeLabelForTheme(blueprint.theme.id, blueprint.size.id);
   const lines: string[] = [
-    `# BastionCraft Castle Script — ${blueprint.theme.name} (${blueprint.size.label})`,
+    `# BastionCraft Build Script — ${blueprint.theme.name} (${sizeLabel})`,
     `# Target: ${options.edition === 'java' ? 'Minecraft Java Edition 26.3 (Data Pack Format 121.0)' : 'Bedrock Edition 26.x / 1.21+'}`,
     `# Total Commands: ${blueprint.steps.length}`,
-    `# Tip: Stand at your desired origin and run /function bastion:build_castle`,
+    `# Tip: Stand at your desired origin and run /function bastion:${fnId}`,
     '',
   ];
 
@@ -2334,6 +2355,51 @@ export function generateMcfunctionScript(
   }
 
   return lines.join('\n');
+}
+
+export interface DatapackFunctionSpec {
+  themeId: CastleThemeId;
+  sizeId: CastleSizeId;
+  themeName: string;
+  sizeLabel: string;
+  functionId: string;
+  path: string;
+  content: string;
+}
+
+export function generateAllDatapackFunctions(options: {
+  coordMode: CoordinateMode;
+  origin: OriginCoords;
+  anchor: PlacementAnchor;
+}): DatapackFunctionSpec[] {
+  const themeIds = Object.keys(CASTLE_THEMES) as CastleThemeId[];
+  const sizeIds = Object.keys(CASTLE_SIZES) as CastleSizeId[];
+  const entries: DatapackFunctionSpec[] = [];
+
+  for (const tId of themeIds) {
+    for (const sId of sizeIds) {
+      const bp = generateCastleBlueprint(tId, sId);
+      const functionId = getDatapackFunctionId(tId, sId);
+      const content = generateMcfunctionScript(bp, {
+        edition: 'java',
+        coordMode: options.coordMode,
+        origin: options.origin,
+        anchor: options.anchor,
+        functionId,
+      });
+      entries.push({
+        themeId: tId,
+        sizeId: sId,
+        themeName: bp.theme.name,
+        sizeLabel: getSizeLabelForTheme(tId, sId),
+        functionId,
+        path: `data/bastion/function/${functionId}.mcfunction`,
+        content,
+      });
+    }
+  }
+
+  return entries;
 }
 
 function generateMansionBlueprint(sizeId: CastleSizeId): CastleBlueprint {

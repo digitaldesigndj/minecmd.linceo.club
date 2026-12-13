@@ -108,7 +108,7 @@ export function buildZipBlob(entries: ZipEntryInput[]): Blob {
 
 export const JAVA_26_3_PACK_MCMETA = `{
   "pack": {
-    "description": "BastionCraft Castle Builder (Minecraft Java 26.3)",
+    "description": "BastionCraft Multi-Build Architect (Minecraft Java 26.3)",
     "pack_format": 121,
     "min_format": [121, 0],
     "max_format": [121, 0]
@@ -116,7 +116,20 @@ export const JAVA_26_3_PACK_MCMETA = `{
 }
 `;
 
-export function buildJava263DatapackZip(mcfunctionContent: string): Blob {
+export function buildJava263DatapackZip(
+  functions: ZipEntryInput[],
+  activeFunctionId: string,
+  customCommandsFooter?: string,
+): Blob {
+  const shortcutLines = [
+    '# BastionCraft Active Selection Shortcut',
+    `# Runs the preset selected at export time (bastion:${activeFunctionId})`,
+    `function bastion:${activeFunctionId}`,
+  ];
+  if (customCommandsFooter && customCommandsFooter.trim().length > 0) {
+    shortcutLines.push('', '# --- Custom Workbench Commands ---', customCommandsFooter.trim());
+  }
+
   return buildZipBlob([
     {
       path: 'pack.mcmeta',
@@ -124,7 +137,8 @@ export function buildJava263DatapackZip(mcfunctionContent: string): Blob {
     },
     {
       path: 'data/bastion/function/build_castle.mcfunction',
-      content: mcfunctionContent,
+      content: shortcutLines.join('\n') + '\n',
     },
+    ...functions,
   ]);
 }

@@ -29,8 +29,11 @@ import {
   CastleCommandStep,
   CastleSizeId,
   CastleThemeId,
+  generateAllDatapackFunctions,
   generateCastleBlueprint,
   generateMcfunctionScript,
+  getDatapackFunctionId,
+  getSizeLabelForTheme,
 } from './engine/castleBlueprint';
 import { buildJava263DatapackZip } from './engine/zipDatapack';
 import {
@@ -293,15 +296,33 @@ export default function App() {
   };
 
   const handleDownloadDatapackZip = () => {
-    const javaScript =
-      edition === 'java'
-        ? mcfunctionText
-        : generateMcfunctionScript(blueprint, { ...formatOptions, edition: 'java' });
-    const blob = buildJava263DatapackZip(javaScript);
+    const allFunctions = generateAllDatapackFunctions({
+      coordMode,
+      origin,
+      anchor,
+    });
+    const activeFunctionId = getDatapackFunctionId(themeId, sizeId);
+    const customFooter =
+      customCommands.length > 0
+        ? customCommands
+            .map((c) =>
+              formatCommandForExport(c.raw, {
+                ...formatOptions,
+                edition: 'java',
+                includeSlash: false,
+              }),
+            )
+            .join('\n')
+        : undefined;
+    const blob = buildJava263DatapackZip(
+      allFunctions.map((fn) => ({ path: fn.path, content: fn.content })),
+      activeFunctionId,
+      customFooter,
+    );
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `bastion_${themeId}_${sizeId}_java_26_3.zip`;
+    a.download = 'bastioncraft_all_builds_java_26_3.zip';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -487,23 +508,7 @@ export default function App() {
                             : 'text-slate-400 hover:text-white'
                         }`}
                       >
-                        {themeId === 'volcano'
-                          ? sId === 'outpost'
-                            ? 'Compact'
-                            : sId === 'keep'
-                              ? 'Standard'
-                              : 'Colossal'
-                          : themeId === 'mansion'
-                            ? sId === 'outpost'
-                              ? 'Manor'
-                              : sId === 'keep'
-                                ? 'Estate'
-                                : 'Grand Mansion'
-                            : sId === 'outpost'
-                              ? 'Outpost'
-                              : sId === 'keep'
-                                ? 'Royal Keep'
-                                : 'Citadel'}
+                        {getSizeLabelForTheme(themeId, sId)}
                       </button>
                     ))}
                   </div>
